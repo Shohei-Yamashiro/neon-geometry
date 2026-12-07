@@ -407,6 +407,20 @@ func test_shapes_are_built_once_and_shared() -> void:
 	check(Shapes.arc(20.0, 0.0, 1.0, 8, 1.5) != Shapes.arc(21.0, 0.0, 1.0, 8, 1.5), "a different radius is a different arc")
 
 
+func test_web_export_preset_runs_without_threads() -> void:
+	var cfg := ConfigFile.new()
+	check(cfg.load("res://export_presets.cfg") == OK, "export_presets.cfg should exist")
+	check(cfg.get_value("preset.1", "platform", "") == "Web", "preset 1 should be the Web export")
+	check(cfg.get_value("preset.1", "name", "") == "Web", "tools/export/export_web.ps1 exports the preset named Web")
+	# Threads need cross-origin isolation headers, which itch.io pages do not send by default.
+	check(cfg.get_value("preset.1.options", "variant/thread_support", true) == false, "the browser build must not need threads")
+	var exclude := str(cfg.get_value("preset.1", "exclude_filter", ""))
+	check(exclude.contains("tests/*") and exclude.contains("tools/*") and exclude.contains("docs/*") and exclude.contains("dist/*"),
+		"tests, tools, docs and dist must stay out of the browser pck: %s" % exclude)
+	check(str(cfg.get_value("preset.1", "include_filter", "")) == str(cfg.get_value("preset.0", "include_filter", "")),
+		"the licenses screen reads the same font licence files in the browser")
+
+
 func test_portfolio_distribution_docs_are_present() -> void:
 	for path in [
 		"res://LICENSE",

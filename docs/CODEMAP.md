@@ -13,6 +13,7 @@
 - 言語：日本語がソース（スクリプトとシーン内の文字列）、英語は `translations/en.po`。シーンの固定の文言は自動で訳され、組み立てる文言と `balance.gd` の名前・説明は表示する所で `tr()`（静的関数では `TranslationServer.translate()`）を通す。初回は OS の言語。タイトル右下とポーズ画面の「Language」で切り替えて `user://settings.cfg` に保存（`scripts/language.gd`）
 - BGM・効果音：オン／オフだけ。音は BGM・SFX の2つのバスに分けて流し、バスごとにミュートする（`scripts/sound_settings.gd`、保存は言語と同じ `user://settings.cfg`）。切り替えのボタンはタイトルとポーズで共通（`scripts/ui/settings_buttons.gd`）
 - セーブは `user://save.cfg`（`%APPDATA%\NEON GEOMETRY`）
+- ブラウザ版：書き出しプリセット `Web`（スレッドなし、レンダラーは自動で Compatibility／WebGL 2）。タイトルの「終了」は出さない。セーブと設定はブラウザの中（IndexedDB）に残る
 
 ## 2. フォルダ
 | 場所 | 中身 |
@@ -67,6 +68,8 @@
 | `push-itch.ps1` | itch.io への butler push（ページは `neon-geometry` の1つ。公開までは Draft。テスト用ページは置かない） |
 | `store/render_key_art.gd` | ストアのカバー画像（BOOTH 1000×1000、itch.io カバー 630×500・バナー 960×300）をコードで描く。`--resolution` で2倍の大きさを渡し、`-- square`／`cover`／`banner` を選ぶ。出力は `dist/store-images/<版>/keyart/` |
 | `export/export_windows.ps1` | 書き出し〜zip。`build\` と `dist\releases\<版>\` に出し、SHA256 を表示 |
+| `export/export_web.cmd`・`export_web.ps1` | ブラウザ版の書き出し〜zip（プリセット `Web`、スレッドなし）。`build\web\` と `dist\releases\<版>\NEON_GEOMETRY-<版>-html5.zip`（itch.io の HTML5 用に index.html が zip の直下）に出す |
+| `serve-web.cmd`・`serve-web.ps1` | `build\web` を http://localhost:8060/ で開く（ブラウザ版は file:// では動かない）。閉じると止まる |
 | `docs/build-docs.ps1`・`pdf2png.ps1` | 案内 PDF の印刷（Edge）と確認用の画像化 |
 | `licenses/generate_notices.gd` | `THIRD-PARTY-NOTICES.txt` の生成 |
 | `audio/generate_audio.gd`・`synth.gd` | 効果音と BGM の合成 |

@@ -23,6 +23,8 @@ func _ready() -> void:
 	$Root/LibraryButton.pressed.connect(library_requested.emit)
 	$Root/LicensesButton.pressed.connect(licenses_requested.emit)
 	$Root/Quit.pressed.connect(quit_requested.emit)
+	# A browser tab cannot be closed from inside the game; the button would do nothing there.
+	$Root/Quit.visible = not OS.has_feature("web")
 	$Root/Ranking/Back.pressed.connect(ranking_requested.emit.bind(false))
 	$Root/Ranking/Heading.text = "HIGH SCORE  TOP %d" % ScoreStore.MAX_RECORDS
 

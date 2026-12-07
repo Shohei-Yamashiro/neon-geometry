@@ -1,5 +1,6 @@
 extends "res://scripts/weapons/weapon.gd"
 
+const Shapes := preload("res://scripts/shapes.gd")
 const KNOCK := 12.0
 const MINE_SIZE := 9.0
 
@@ -78,6 +79,14 @@ func _blast_radius() -> float:
 
 func _draw() -> void:
 	var trigger := trigger_radius()
+	# Mines sit anywhere in the arena while this node stays at its origin, and every part of a mine is a
+	# fixed shape that is only placed: the renderer is told the node draws everywhere.
+	Shapes.reach(self, Shapes.EVERYWHERE)
+	var dash := Shapes.arc(trigger, 0.0, TAU / 24.0, 4, 1.0)
+	var casing := Palette.regular_polygon(6, MINE_SIZE, PI / 6.0)
+	var shell := Shapes.fill(&"mine_shell", casing)
+	var shell_edge := Shapes.line(&"mine_shell_edge", Palette.closed(casing), 1.5)
+	var heart := Shapes.fill(&"mine_heart", Palette.regular_polygon(6, MINE_SIZE * 0.42, PI / 6.0))
 	for mine in mines:
 		var armed := float(mine["age"]) >= Balance.MINE_ARM_TIME
 		var pulse := 0.75 + 0.25 * sin(_time * 6.0 + float(mine["age"]))
@@ -87,17 +96,12 @@ func _draw() -> void:
 			var ring := Palette.hdr(Palette.MINE, 1.0)
 			ring.a = 0.35
 			for k in 12:
-				var a := TAU * float(k) / 12.0 + _time * 0.6
-				draw_arc(pos, trigger, a, a + TAU / 24.0, 4, ring, 1.0, true)
+				draw_mesh(dash, null, Transform2D(TAU * float(k) / 12.0 + _time * 0.6, pos), ring)
 		# A hexagonal casing (friendly, even-sided) with a fuse stud on each corner and a core that blinks once armed.
-		var casing := Palette.regular_polygon(6, MINE_SIZE, PI / 6.0)
-		var inner := Palette.regular_polygon(6, MINE_SIZE * 0.42, PI / 6.0)
-		for i in 6:
-			casing[i] += pos
-			inner[i] += pos
 		var core := Palette.hdr(Palette.MINE, 1.8 * pulse if armed else 0.7)
-		draw_colored_polygon(casing, Color(Palette.MINE.r * 0.2, Palette.MINE.g * 0.15, Palette.MINE.b * 0.3, 0.9))
-		draw_polyline(Palette.closed(casing), core, 1.5, true)
-		draw_colored_polygon(inner, core)
+		var place := Shapes.at(pos)
+		draw_mesh(shell, null, place, Color(Palette.MINE.r * 0.2, Palette.MINE.g * 0.15, Palette.MINE.b * 0.3, 0.9))
+		draw_mesh(shell_edge, null, place, core)
+		draw_mesh(heart, null, place, core)
 		for p in casing:
-			draw_circle(p, 1.6, core)
+			draw_mesh(Shapes.disc(), null, Shapes.at(pos + p, Vector2(1.6, 1.6)), core)

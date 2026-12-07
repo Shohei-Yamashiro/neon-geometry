@@ -23,6 +23,7 @@
 | `scripts/balance.gd` | 武器・パッシブ・敵・出現・スコアの調整値の表 |
 | `scripts/palette.gd` | 色定義とアートの決まり（味方は寒色・偶数角、敵は暖色・奇数角） |
 | `scripts/soft_draw.gd` | 帯・光線を端の辺が見えない形で描く部品（`beam`・`glow`）。演出で矩形を使うときはこれを通す（突進の予告線は例外） |
+| `scripts/shapes.gd` | 形の変わらない図形（敵・自機・ジェム・HUD 以外の輪郭や塗り）を一度だけメッシュにして使い回す部品。`draw_polyline`・`draw_colored_polygon`・`draw_circle`・`draw_arc` は描き直すたびに GPU へ頂点を送り直して重いので、毎フレーム描き直すものはこれを通す（色は `draw_mesh` の modulate、位置と回転は transform。ずらして描くときは `Shapes.reach` で描く範囲を伝える。線の太さを保ったまま大きさが変わる形には使えない） |
 | `scripts/spawner.gd` | 敵の出現（画面端の群れ・包囲リング）と、離れすぎた敵の呼び戻し |
 | `scripts/player.gd` | 自機（移動・HP・再生） |
 | `scripts/enemy.gd`・`enemy_shot.gd` | 敵（追跡・突進・砲台）と敵弾（周回シールドで反射） |
@@ -56,7 +57,7 @@
 | `smoke.gd` | 全武器スペシャルで 60 秒 |
 | `bot.gd`・`bot_baseline.txt` | 固定シードのボット。基準値との差は警告のみ |
 | `passive_study.*`・`bot_summary.ps1` | バランス調整用（CI では実行しない）。`passive_study.gd` は4番目の引数で武器の組を替えられる（例：`blaster,gravity` で武器1つの価値を測る） |
-| `visual/` | ウィンドウを開いて撮る確認用（CI では実行しない）。`new_weapons.gd` は武器1つを指定して連番の画像を撮る（GIF 用） |
+| `visual/` | ウィンドウを開いて撮る確認用（CI では実行しない）。`new_weapons.gd` は武器1つを指定して連番の画像を撮る（GIF 用） |。`perf_render.gd` はボットに遊ばせて1秒ごとのフレーム時間・描画数を CSV に出す（重さの実測。PC で実行）。`draw_bench.gd` は描画命令1つあたりの重さを測る。`frame_dump.gd` は決まったシードの決まった時刻の画面を PNG に出す（描画を変える前後で1ピクセル単位の比較に使う）。`shape_compare.gd` は `shapes.gd` のメッシュとエンジンの線・塗りの画素の差を出す
 
 ## 4. ツール（`tools/`、書き出しに含めない）
 | ファイル | 役割 |

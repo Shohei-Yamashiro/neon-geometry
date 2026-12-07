@@ -1,6 +1,7 @@
 extends Node2D
 
 const Palette := preload("res://scripts/palette.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 const SIDE := 96.0
 const ROW := SIDE * 0.8660254
@@ -51,12 +52,13 @@ func _draw_tiles(top_left: Vector2, bottom_right: Vector2) -> void:
 				var tint: Color = Palette.PLAYER if _hash(i, j, up + 7) < 0.6 else Palette.NOVA
 				# HDR 2D blends in linear space, so tiny alphas already read clearly on the dark base.
 				var alpha := 0.0015 + 0.004 * (0.5 + 0.5 * sin(_time * 1.3 + h * 90.0))
-				var tri: PackedVector2Array
+				# The two triangles of a lattice cell are the same everywhere: cut once, moved to the cell.
+				var tri: ArrayMesh
 				if up == 0:
-					tri = PackedVector2Array([_lattice_point(i, j), _lattice_point(i + 1, j), _lattice_point(i, j + 1)])
+					tri = Shapes.fill(&"backdrop_up", PackedVector2Array([_lattice_point(0, 0), _lattice_point(1, 0), _lattice_point(0, 1)]))
 				else:
-					tri = PackedVector2Array([_lattice_point(i + 1, j), _lattice_point(i + 1, j + 1), _lattice_point(i, j + 1)])
-				draw_colored_polygon(tri, Color(tint.r, tint.g, tint.b, alpha))
+					tri = Shapes.fill(&"backdrop_down", PackedVector2Array([_lattice_point(1, 0), _lattice_point(1, 1), _lattice_point(0, 1)]))
+				draw_mesh(tri, null, Shapes.at(_lattice_point(i, j)), Color(tint.r, tint.g, tint.b, alpha))
 
 
 func _draw_lattice(top_left: Vector2, bottom_right: Vector2) -> void:
@@ -98,14 +100,19 @@ func _draw_accents(top_left: Vector2, bottom_right: Vector2) -> void:
 			var sides := 4 + 2 * int(_hash(cx, cy, 53) * 2.0)
 			var spin := (0.05 + h * 0.15) * (1.0 if _hash(cx, cy, 59) < 0.5 else -1.0)
 			var tint: Color = Palette.PLAYER if _hash(cx, cy, 61) < 0.5 else Palette.NOVA
-			var shape := Palette.regular_polygon(sides, radius, _time * spin)
-			for i in shape.size():
-				shape[i] += origin
-			draw_polyline(Palette.closed(shape), Color(tint.r, tint.g, tint.b, 0.08), 1.5, true)
-			var inner := Palette.regular_polygon(sides, radius * 0.62, -_time * spin * 1.4)
-			for i in inner.size():
-				inner[i] += origin
-			draw_polyline(Palette.closed(inner), Color(tint.r, tint.g, tint.b, 0.045), 1.0, true)
+			# Each accent keeps its shape and only turns, so it is cut once (per place) and rotated.
+			var shape := _accent(sides, radius, 1.5)
+			draw_mesh(shape, null, Transform2D(_time * spin, origin), Color(tint.r, tint.g, tint.b, 0.08))
+			var inner := _accent(sides, radius * 0.62, 1.0)
+			draw_mesh(inner, null, Transform2D(-_time * spin * 1.4, origin), Color(tint.r, tint.g, tint.b, 0.045))
+
+
+func _accent(sides: int, radius: float, width: float) -> ArrayMesh:
+	var key := [&"backdrop_accent", sides, radius, width]
+	var mesh := Shapes.cached(key)
+	if mesh == null:
+		mesh = Shapes.store(key, Shapes.build_line(Palette.closed(Palette.regular_polygon(sides, radius, 0.0)), width))
+	return mesh
 
 
 func _hash(a: int, b: int, c: int) -> float:

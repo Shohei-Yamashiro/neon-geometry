@@ -6,6 +6,7 @@ extends Node2D
 const Palette := preload("res://scripts/palette.gd")
 const Balance := preload("res://scripts/balance.gd")
 const GemScript := preload("res://scripts/gem.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 signal collected(amount: int)
 
@@ -51,13 +52,14 @@ func _draw() -> void:
 	var center := Vector2(0, bob)
 	var halo := Palette.HEAL
 	halo.a = 0.14 + 0.06 * sin(_age * 5.0)
-	draw_circle(center, SIZE * 1.8, halo)
-	# A hexagon (friendly, even-sided) holding a plus sign.
+	Shapes.reach(self, SIZE * 3.0)
+	draw_mesh(Shapes.disc(), null, Shapes.at(center, Vector2(SIZE * 1.8, SIZE * 1.8)), halo)
+	# A hexagon (friendly, even-sided) holding a plus sign. The kit bobs every frame, so its shapes are cut
+	# once and only moved.
 	var hex := Palette.regular_polygon(6, SIZE, PI / 6.0)
-	for i in hex.size():
-		hex[i] += center
-	draw_colored_polygon(hex, Color(Palette.HEAL.r * 0.15, Palette.HEAL.g * 0.3, Palette.HEAL.b * 0.25, 0.9))
-	draw_polyline(Palette.closed(hex), Palette.hdr(Palette.HEAL, 1.7), 1.5, true)
+	var place := Shapes.at(center)
+	draw_mesh(Shapes.fill(&"heal_case", hex), null, place, Color(Palette.HEAL.r * 0.15, Palette.HEAL.g * 0.3, Palette.HEAL.b * 0.25, 0.9))
+	draw_mesh(Shapes.line(&"heal_case_edge", Palette.closed(hex), 1.5), null, place, Palette.hdr(Palette.HEAL, 1.7))
 	var arm := SIZE * 0.6
 	var half := SIZE * 0.2
 	draw_rect(Rect2(center + Vector2(-half, -arm), Vector2(half * 2.0, arm * 2.0)), Palette.hdr(Palette.HEAL, 2.0))

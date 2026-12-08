@@ -3,6 +3,7 @@ extends Node2D
 const Palette := preload("res://scripts/palette.gd")
 const Balance := preload("res://scripts/balance.gd")
 const Audio := preload("res://scripts/audio.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 signal died
 signal hurt(amount: int)
@@ -171,17 +172,18 @@ func _draw() -> void:
 	elif _flash > 0.0:
 		color = Color(1.0, 1.0, 1.0)
 	var glow := Palette.hdr(color, 1.8 if alive else 1.0)
-	var hex := Palette.regular_polygon(6, RADIUS, _time * 0.6)
-	draw_colored_polygon(hex, Color(color.r * 0.12, color.g * 0.18, color.b * 0.25, 0.92))
-	draw_polyline(Palette.closed(hex), glow, 2.0, true)
-	var inner := Palette.regular_polygon(6, RADIUS * 0.55, -_time * 1.1)
-	draw_polyline(Palette.closed(inner), Palette.hdr(color, 0.9), 1.0, true)
+	Shapes.reach(self, RADIUS + 12.0)
+	# Every part is a fixed shape that only turns, so each is cut once and placed with a rotation.
+	var hex := Palette.regular_polygon(6, RADIUS, 0.0)
+	var hull := Transform2D(_time * 0.6, Vector2.ZERO)
+	draw_mesh(Shapes.fill(&"player_hull", hex), null, hull, Color(color.r * 0.12, color.g * 0.18, color.b * 0.25, 0.92))
+	draw_mesh(Shapes.line(&"player_hull_edge", Palette.closed(hex), 2.0), null, hull, glow)
+	var inner := Shapes.line(&"player_core", Palette.closed(Palette.regular_polygon(6, RADIUS * 0.55, 0.0)), 1.0)
+	draw_mesh(inner, null, Transform2D(-_time * 1.1, Vector2.ZERO), Palette.hdr(color, 0.9))
+	var sweep := Shapes.arc(RADIUS + 9.0, 0.0, 1.1, 12, 1.5)
 	for i in 3:
-		var start := _time * 1.6 + TAU * float(i) / 3.0
-		draw_arc(Vector2.ZERO, RADIUS + 9.0, start, start + 1.1, 12, Palette.hdr(color, 1.2), 1.5, true)
-	var tip := facing * (RADIUS + 10.0)
-	draw_colored_polygon(PackedVector2Array([
-		tip,
-		facing * (RADIUS + 1.0) + facing.orthogonal() * 6.0,
-		facing * (RADIUS + 1.0) - facing.orthogonal() * 6.0,
-	]), glow)
+		draw_mesh(sweep, null, Transform2D(_time * 1.6 + TAU * float(i) / 3.0, Vector2.ZERO), Palette.hdr(color, 1.2))
+	var nose := Shapes.fill(&"player_nose", PackedVector2Array([
+		Vector2(RADIUS + 10.0, 0.0), Vector2(RADIUS + 1.0, 6.0), Vector2(RADIUS + 1.0, -6.0),
+	]))
+	draw_mesh(nose, null, Transform2D(facing.angle(), Vector2.ZERO), glow)

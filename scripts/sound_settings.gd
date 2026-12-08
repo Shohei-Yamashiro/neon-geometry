@@ -8,7 +8,9 @@ const SFX_BUS := "SFX"
 const SECTION := "audio"
 
 
-## Adds the two buses under Master when the project has none, then restores the saved switches.
+## The two buses come from default_bus_layout.tres. They have to exist before the game starts: a browser
+## mixes the sounds itself and only learns of the buses that are in the layout at start-up, so sounds sent
+## to a bus added later are never heard there. Adding them here is only a fallback for a missing layout.
 static func setup(path := CONFIG_PATH) -> void:
 	for bus in [BGM_BUS, SFX_BUS]:
 		if AudioServer.get_bus_index(bus) == -1:

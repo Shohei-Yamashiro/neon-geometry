@@ -2,6 +2,7 @@ extends Node2D
 
 const Palette := preload("res://scripts/palette.gd")
 const Balance := preload("res://scripts/balance.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 signal collected(value: int)
 
@@ -97,18 +98,26 @@ func _draw() -> void:
 	var look: Dictionary = LOOKS[tier]
 	var color: Color = Palette.GEM_TIERS[tier]
 	var size: float = look["size"]
+	Shapes.reach(self, size * 2.0)
+	# Hundreds of gems lie around late in a run: each tier's shapes are cut once and shared by all of them.
 	if tier >= 2:
 		var halo := color
 		halo.a = 0.12
-		draw_circle(Vector2.ZERO, size * 1.5, halo)
-	var outer := _outline(look, size)
-	draw_colored_polygon(outer, Color(color.r * 0.15, color.g * 0.25, color.b * 0.3, 0.85))
-	draw_polyline(Palette.closed(outer), Palette.hdr(color, 1.7), 1.5, true)
-	if tier >= 1:
+		draw_mesh(Shapes.disc(), null, Shapes.at(Vector2.ZERO, Vector2(size * 1.5, size * 1.5)), halo)
+	var body := Shapes.cached([&"gem", tier])
+	if body == null:
+		var outer := _outline(look, size)
+		body = Shapes.store([&"gem", tier], Shapes.build_fill(outer))
+		Shapes.store([&"gem_edge", tier], Shapes.build_line(Palette.closed(outer), 1.5))
 		var inner_sides: int = 4 if tier == 1 else 6 if tier == 2 else 8
 		var inner := Palette.regular_polygon(inner_sides, size * 0.5, PI / float(inner_sides))
-		draw_polyline(Palette.closed(inner), Palette.hdr(color, 1.2), 1.0, true)
-	draw_colored_polygon(Palette.regular_polygon(4, 2.0 + 1.0 * tier, 0.0), Palette.hdr(color.lerp(Color.WHITE, 0.3), 2.2))
+		Shapes.store([&"gem_inner", tier], Shapes.build_line(Palette.closed(inner), 1.0))
+		Shapes.store([&"gem_heart", tier], Shapes.build_fill(Palette.regular_polygon(4, 2.0 + 1.0 * tier, 0.0)))
+	draw_mesh(body, null, Transform2D.IDENTITY, Color(color.r * 0.15, color.g * 0.25, color.b * 0.3, 0.85))
+	draw_mesh(Shapes.cached([&"gem_edge", tier]), null, Transform2D.IDENTITY, Palette.hdr(color, 1.7))
+	if tier >= 1:
+		draw_mesh(Shapes.cached([&"gem_inner", tier]), null, Transform2D.IDENTITY, Palette.hdr(color, 1.2))
+	draw_mesh(Shapes.cached([&"gem_heart", tier]), null, Transform2D.IDENTITY, Palette.hdr(color.lerp(Color.WHITE, 0.3), 2.2))
 	if tier == 3:
 		# A four-ray glint marks the biggest crystals.
 		var glint := Palette.hdr(Color.WHITE, 1.6)

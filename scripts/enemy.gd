@@ -4,6 +4,7 @@ const Palette := preload("res://scripts/palette.gd")
 const Balance := preload("res://scripts/balance.gd")
 const EnemyShotScript := preload("res://scripts/enemy_shot.gd")
 const Audio := preload("res://scripts/audio.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 signal died(at: Vector2, xp: int, points: int)
 
@@ -58,6 +59,9 @@ var _drawn_look := 0
 var _shard_hit := false
 # Created on the first burn; the flames flicker every frame while the body stays cached.
 var _flames: Node2D
+# The rim of the charge lane, cut once per charge (its length differs every time).
+var _lane_rim: ArrayMesh
+var _lane_rim_length := -1.0
 
 
 func setup(enemy_kind: String, t: float) -> void:
@@ -306,26 +310,34 @@ func _outline(r: float, turn: float) -> PackedVector2Array:
 
 # The charge lane as a band: it fills up from the start while charging, then fades behind the dash.
 func _draw_lane(charge: float) -> void:
-	# Undo the body's spin so the band is laid out in world directions.
-	draw_set_transform(Vector2.ZERO, -rotation, Vector2.ONE)
-	var start := _dash_start - global_position
-	var half := _dash_dir.orthogonal() * radius * dash_lane * 0.5
-	var end := start + _dash_dir * _dash_length
-	var band := PackedVector2Array([start + half, end + half, end - half, start - half])
+	# Laid out along the charge from where it starts, with the body's spin undone so it lies in world directions.
+	var width := radius * dash_lane
+	var frame := Transform2D(-rotation, Vector2.ZERO) * Transform2D(_dash_dir.angle(), _dash_start - global_position)
 	var fade := 1.0
 	if _state == State.DASH:
 		fade = 1.0 - clampf(global_position.distance_to(_dash_start) / maxf(1.0, _dash_length), 0.0, 1.0)
 	var base := color
 	base.a = 0.07 * fade
-	draw_colored_polygon(band, base)
+	draw_mesh(_lane_quad(), null, frame * Transform2D(0.0, Vector2(_dash_length, width), 0.0, Vector2.ZERO), base)
 	var rim := Palette.hdr(color, 1.1)
 	rim.a = 0.45 * fade
-	draw_polyline(Palette.closed(band), rim, 1.0, true)
-	var fill_end := start + _dash_dir * _dash_length * (1.0 if _state == State.DASH else charge)
+	if _lane_rim == null or _lane_rim_length != _dash_length:
+		var half := width * 0.5
+		_lane_rim = Shapes.build_line(PackedVector2Array([
+			Vector2(0, half), Vector2(_dash_length, half), Vector2(_dash_length, -half), Vector2(0, -half), Vector2(0, half),
+		]), 1.0)
+		_lane_rim_length = _dash_length
+	draw_mesh(_lane_rim, null, frame, rim)
+	var filled := _dash_length * (1.0 if _state == State.DASH else charge)
 	var fill := Palette.hdr(color, 1.1)
 	fill.a = 0.3 * fade
-	draw_colored_polygon(PackedVector2Array([start + half, fill_end + half, fill_end - half, start - half]), fill)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if filled != 0.0:
+		draw_mesh(_lane_quad(), null, frame * Transform2D(0.0, Vector2(filled, width), 0.0, Vector2.ZERO), fill)
+
+
+# One unit long and one unit wide, starting at the origin: stretched into the lane and its filled part.
+static func _lane_quad() -> ArrayMesh:
+	return Shapes.fill(&"enemy_lane", PackedVector2Array([Vector2(0, 0.5), Vector2(1, 0.5), Vector2(1, -0.5), Vector2(0, -0.5)]))
 
 
 func _spawn_scale() -> float:
@@ -349,14 +361,30 @@ func _update_flames() -> void:
 # Three flickering tongues of plasma rising above the body, upright whatever the spin.
 func _draw_flames() -> void:
 	var r := radius * _spawn_scale()
+	var tongue := Shapes.fill(&"enemy_flame", PackedVector2Array([Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]))
+	var flame := Palette.hdr(Palette.BURN, 1.6)
+	flame.a = 0.75
+	Shapes.reach(_flames, r * 2.5)
 	for k in 3:
 		var x := (float(k) - 1.0) * r * 0.55
 		var height := r * (0.9 + 0.35 * sin(_age * 14.0 + float(k) * 2.1)) * (1.2 if k == 1 else 0.85)
-		var base := Vector2(x, -r * 0.35)
-		var tongue := PackedVector2Array([base + Vector2(-r * 0.28, 0), base + Vector2(0, -height), base + Vector2(r * 0.28, 0)])
-		var flame := Palette.hdr(Palette.BURN, 1.6)
-		flame.a = 0.75
-		_flames.draw_colored_polygon(tongue, flame)
+		_flames.draw_mesh(tongue, null, Shapes.at(Vector2(x, -r * 0.35), Vector2(r * 0.28, height)), flame)
+
+
+# The body at size `r`: [fill, outline, inner outline]. Every enemy of a kind shares these, and the sizes a
+# body passes through while it spawns in are the same few for all of them.
+func _body(r: float) -> Array:
+	var key := [&"enemy", kind, r]
+	var fill := Shapes.cached(key)
+	if fill != null:
+		return [fill, Shapes.cached([&"enemy_edge", kind, r]), Shapes.cached([&"enemy_core", kind, r])]
+	var outer := _outline(r, 0.0)
+	var inner := Palette.regular_polygon(sides, r * (0.3 if spiky else 0.45), PI / float(sides))
+	return [
+		Shapes.store(key, Shapes.build_fill(outer)),
+		Shapes.store([&"enemy_edge", kind, r], Shapes.build_line(Palette.closed(outer), 2.0)),
+		Shapes.store([&"enemy_core", kind, r], Shapes.build_line(Palette.closed(inner), 1.0)),
+	]
 
 
 func _draw() -> void:
@@ -371,27 +399,31 @@ func _draw() -> void:
 		var windup := dash_windup if behavior == "dash" else Balance.SHOT_WINDUP
 		charge = clampf(_state_time / windup, 0.0, 1.0)
 		tint = color.lerp(Color.WHITE, 0.5 * charge)
+	# The spawn ring is the widest thing around a body; a charge lane reaches much further.
+	var reach := radius * 2.5 + 8.0
 	if behavior == "dash" and _state != State.CHASE:
+		reach = maxf(reach, global_position.distance_to(_dash_start) + _dash_length + radius * dash_lane)
 		_draw_lane(charge)
+	Shapes.reach(self, reach)
 	var edge := Palette.hdr(tint, 1.6 + charge)
 	var fill := Color(tint.r * 0.18, tint.g * 0.12, tint.b * 0.2, 0.9)
 	if _flash > 0.0:
 		edge = Palette.hdr(Color.WHITE, 2.0)
 		fill = Color(1.0, 1.0, 1.0, 0.7)
-	var outer := _outline(r, 0.0)
-	draw_colored_polygon(outer, fill)
-	draw_polyline(Palette.closed(outer), edge, 2.0, true)
-	var inner := Palette.regular_polygon(sides, r * (0.3 if spiky else 0.45), PI / float(sides))
-	draw_polyline(Palette.closed(inner), Palette.hdr(tint, 1.0), 1.0, true)
+	var body := _body(r)
+	draw_mesh(body[0], null, Transform2D.IDENTITY, fill)
+	draw_mesh(body[1], null, Transform2D.IDENTITY, edge)
+	draw_mesh(body[2], null, Transform2D.IDENTITY, Palette.hdr(tint, 1.0))
 	if _state == State.WINDUP and behavior == "shoot":
 		var glow := Palette.hdr(Palette.ENEMY_SHOT, 1.6)
 		glow.a = charge
-		draw_circle(Vector2.ZERO, r * 0.25 + 3.0 * charge, glow)
+		var size := r * 0.25 + 3.0 * charge
+		draw_mesh(Shapes.disc(), null, Shapes.at(Vector2.ZERO, Vector2(size, size)), glow)
 	if _slow_time > 0.0:
 		var frost := Palette.hdr(Palette.SLOW, 1.2)
 		frost.a = 0.55
-		draw_arc(Vector2.ZERO, radius + 4.0, 0.0, TAU, 20, frost, 1.5, true)
+		draw_mesh(Shapes.arc(radius + 4.0, 0.0, TAU, 20, 1.5), null, Transform2D.IDENTITY, frost)
 	if grow < 1.0:
 		var ring := Palette.hdr(color, 1.2)
 		ring.a = 1.0 - grow
-		draw_arc(Vector2.ZERO, radius * (1.0 + 1.5 * (1.0 - grow)), 0.0, TAU, 24, ring, 1.5, true)
+		draw_mesh(Shapes.arc(radius * (1.0 + 1.5 * (1.0 - grow)), 0.0, TAU, 24, 1.5), null, Transform2D.IDENTITY, ring)

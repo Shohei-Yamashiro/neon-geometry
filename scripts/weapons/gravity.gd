@@ -3,6 +3,7 @@ extends "res://scripts/weapons/weapon.gd"
 # Gravity well: opens where enemies crowd, drags them in and grinds them down. From Lv3 it collapses
 # with a blast when it closes; the special is larger and swallows enemy shots.
 
+const Shapes := preload("res://scripts/shapes.gd")
 const KNOCK := 10.0
 const RINGS := 4
 const ARMS := 4
@@ -98,6 +99,8 @@ func _close(well: Dictionary) -> void:
 
 
 func _draw() -> void:
+	# Wells open anywhere in the arena while this node stays at its origin.
+	Shapes.reach(self, Shapes.EVERYWHERE)
 	for well in wells:
 		var center: Vector2 = well["pos"]
 		var r := float(well["radius"])
@@ -135,9 +138,14 @@ func _draw() -> void:
 		var reach := r * Balance.GRAVITY_PULL_REACH
 		var far := Palette.hdr(Palette.GRAVITY, 1.0)
 		far.a = 0.22 * fade
+		# Once the well has opened the dashes keep their shape and only circle, so one is cut and placed 16 times.
+		var dash: ArrayMesh = Shapes.arc(reach, 0.0, TAU / 40.0, 4, 1.0) if grow >= 1.0 else null
 		for k in 16:
 			var a := TAU * float(k) / 16.0 - _time * 0.5
-			draw_arc(center, reach, a, a + TAU / 40.0, 4, far, 1.0, true)
+			if dash != null:
+				draw_mesh(dash, null, Transform2D(a, center), far)
+			else:
+				draw_arc(center, reach, a, a + TAU / 40.0, 4, far, 1.0, true)
 
 
 func _square(at: Vector2, size: float, turn: float) -> PackedVector2Array:

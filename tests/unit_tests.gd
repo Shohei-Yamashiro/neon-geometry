@@ -14,6 +14,7 @@ const ItemIconScript := preload("res://scripts/item_icon.gd")
 const AudioScript := preload("res://scripts/audio.gd")
 const Synth := preload("res://tools/audio/synth.gd")
 const FxScript := preload("res://scripts/fx.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 var _current := ""
 var _failures: Array[String] = []
@@ -372,6 +373,64 @@ func test_windows_export_preset_ships_what_it_should() -> void:
 		check(str(font[1]).get_file().matchn(include.trim_prefix("assets/fonts/")),
 			"the licenses screen reads %s, so the export must include it" % font[1])
 	check(cfg.get_value("preset.0.options", "binary_format/embed_pck", false), "the game should ship as a single exe")
+
+
+# The cached meshes stand in for draw_polyline and draw_colored_polygon, so they must be cut the same way
+# (tests/visual/shape_compare.gd compares the pixels; this guards the structure without a window).
+func test_shapes_are_cut_like_the_engine_lines() -> void:
+	var square := Palette.regular_polygon(4, 10.0, 0.0)
+	var closed := Shapes.build_line(Palette.closed(square), 2.0)
+	var closed_arrays := closed.surface_get_arrays(0)
+	check((closed_arrays[Mesh.ARRAY_VERTEX] as PackedVector2Array).size() == 4 * 4,
+		"a closed line has four vertices per corner and no caps")
+	check((closed_arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() == 4 * 18, "a closed line joins its last corner to the first")
+	var open := Shapes.build_line(PackedVector2Array([Vector2.ZERO, Vector2(10, 0), Vector2(10, 10)]), 2.0)
+	var open_arrays := open.surface_get_arrays(0)
+	check((open_arrays[Mesh.ARRAY_VERTEX] as PackedVector2Array).size() == (3 + 2) * 4, "an open line gets a feathered cap at each end")
+	check((open_arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() == 4 * 18, "an open line stops at its last point")
+	# Widths follow the engine: thin lines are narrowed so their feather keeps them the same visual weight.
+	check(is_equal_approx(Shapes.body_width(2.0), 1.0), "a 2 px line has a 1 px solid body")
+	check(is_equal_approx(Shapes.body_width(8.0), 8.0 - 0.625), "a wide line gives up half a feather")
+	# The outermost vertices of a 2 px line around a square sit one feather outside the solid edge.
+	var reach := 0.0
+	for v in closed_arrays[Mesh.ARRAY_VERTEX]:
+		reach = maxf(reach, absf(v.x))
+	check(reach > 10.0 and reach < 10.0 + 3.0, "the feather sits just outside the outline: %s" % reach)
+
+
+func test_shapes_are_built_once_and_shared() -> void:
+	var points := Palette.regular_polygon(6, 12.0, 0.0)
+	var first := Shapes.fill(&"test_shared", points)
+	check(first == Shapes.fill(&"test_shared", points), "the same key gives the same mesh back")
+	check(Shapes.cached(&"test_missing") == null, "an unknown key is a miss")
+	check(Shapes.arc(20.0, 0.0, 1.0, 8, 1.5) == Shapes.arc(20.0, 0.0, 1.0, 8, 1.5), "arcs are shared by their numbers")
+	check(Shapes.arc(20.0, 0.0, 1.0, 8, 1.5) != Shapes.arc(21.0, 0.0, 1.0, 8, 1.5), "a different radius is a different arc")
+
+
+# In a browser, a bus added while the game runs is silent (the whole game was, in the first browser build).
+func test_sound_buses_are_in_the_bus_layout() -> void:
+	var layout := load("res://default_bus_layout.tres") as AudioBusLayout
+	check(layout != null, "default_bus_layout.tres should exist")
+	var SoundSettingsScript := load("res://scripts/sound_settings.gd")
+	for bus: String in [SoundSettingsScript.BGM_BUS, SoundSettingsScript.SFX_BUS]:
+		var index := AudioServer.get_bus_index(bus)
+		check(index > 0, "the %s bus should be loaded from the layout" % bus)
+		if index > 0:
+			check(AudioServer.get_bus_send(index) == &"Master", "%s should feed Master" % bus)
+
+
+func test_web_export_preset_runs_without_threads() -> void:
+	var cfg := ConfigFile.new()
+	check(cfg.load("res://export_presets.cfg") == OK, "export_presets.cfg should exist")
+	check(cfg.get_value("preset.1", "platform", "") == "Web", "preset 1 should be the Web export")
+	check(cfg.get_value("preset.1", "name", "") == "Web", "tools/export/export_web.ps1 exports the preset named Web")
+	# Threads need cross-origin isolation headers, which itch.io pages do not send by default.
+	check(cfg.get_value("preset.1.options", "variant/thread_support", true) == false, "the browser build must not need threads")
+	var exclude := str(cfg.get_value("preset.1", "exclude_filter", ""))
+	check(exclude.contains("tests/*") and exclude.contains("tools/*") and exclude.contains("docs/*") and exclude.contains("dist/*"),
+		"tests, tools, docs and dist must stay out of the browser pck: %s" % exclude)
+	check(str(cfg.get_value("preset.1", "include_filter", "")) == str(cfg.get_value("preset.0", "include_filter", "")),
+		"the licenses screen reads the same font licence files in the browser")
 
 
 func test_portfolio_distribution_docs_are_present() -> void:

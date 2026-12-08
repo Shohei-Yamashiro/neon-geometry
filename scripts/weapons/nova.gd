@@ -1,5 +1,6 @@
 extends "res://scripts/weapons/weapon.gd"
 
+const Shapes := preload("res://scripts/shapes.gd")
 const KNOCK := 14.0
 const BOLT_COUNT := 10
 const BOLT_POINTS := 7
@@ -90,6 +91,7 @@ func _update_shield(delta: float) -> void:
 
 
 func _draw() -> void:
+	Shapes.reach(self, Shapes.EVERYWHERE)
 	if is_special():
 		_draw_shield()
 	for wave in _waves:
@@ -128,10 +130,11 @@ func _draw_shield() -> void:
 	var r := area_of(Balance.RING_RADIUS)
 	var fill := Palette.ELECTRIC
 	fill.a = 0.035
-	draw_circle(center, r, fill)
+	# The shield keeps its size and follows the player: both parts are cut once and moved.
+	draw_mesh(Shapes.disc(), null, Shapes.at(center, Vector2(r, r)), fill)
 	var rim := Palette.hdr(Palette.ELECTRIC, 1.0)
 	rim.a = 0.3
-	draw_arc(center, r, 0.0, TAU, 96, rim, 1.5, true)
+	draw_mesh(Shapes.arc(r, 0.0, TAU, 96, 1.5), null, Shapes.at(center), rim)
 	var glow := Palette.hdr(Palette.ELECTRIC, 1.0)
 	glow.a = 0.18
 	var core := Palette.hdr(Palette.ELECTRIC.lerp(Color.WHITE, 0.4), 2.0)

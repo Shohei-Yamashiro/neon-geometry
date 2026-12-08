@@ -6,6 +6,8 @@ const StatusPanel := preload("res://scripts/ui/status_panel.gd")
 
 const TEXT_COLOR := Color(0.96, 0.97, 0.98)
 
+var _time_color := Color(0, 0, 0, 0)
+
 @onready var _status: StatusPanel = $Root/Status
 @onready var _time_label: Label = $Root/TimeLabel
 @onready var _score_label: Label = $Root/ScoreLabel
@@ -21,9 +23,9 @@ func refresh(game) -> void:
 	_time_label.text = UiText.format_time(ceilf(remaining))
 	if remaining <= Balance.LAST_SPURT and game.phase != game.Phase.GAME_OVER:
 		var pulse := 0.75 + 0.25 * sin(game.elapsed * 8.0)
-		_time_label.add_theme_color_override("font_color", Color(1.0, 0.35 * pulse + 0.1, 0.35 * pulse + 0.1))
+		_set_time_color(Color(1.0, 0.35 * pulse + 0.1, 0.35 * pulse + 0.1))
 	else:
-		_time_label.add_theme_color_override("font_color", TEXT_COLOR)
+		_set_time_color(TEXT_COLOR)
 	_score_label.text = "%d" % game.score
 	_kills_label.text = "%d" % game.kills
 	var weapon_ids: Array = game.weapons.keys()
@@ -38,3 +40,11 @@ func refresh(game) -> void:
 			_passive_icons[i].configure(passive_ids[i], false, int(game.passives[passive_ids[i]]))
 		else:
 			_passive_icons[i].configure("", false, 0)
+
+
+# A theme override notifies the whole label even when the colour is the same, so only real changes go through.
+func _set_time_color(color: Color) -> void:
+	if color == _time_color:
+		return
+	_time_color = color
+	_time_label.add_theme_color_override("font_color", color)

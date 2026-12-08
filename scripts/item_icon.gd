@@ -48,6 +48,9 @@ var preview := false
 
 
 func configure(id: String, weapon: bool, lv: int, show_preview: bool = false) -> void:
+	# The HUD calls this every frame; the badge is only drawn again when something on it changed.
+	if id == item_id and weapon == is_weapon and lv == level and show_preview == preview:
+		return
 	item_id = id
 	is_weapon = weapon
 	level = lv

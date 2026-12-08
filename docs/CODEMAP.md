@@ -11,7 +11,7 @@
 - 外部の画像・音声素材はなし。見た目はコード描画、効果音と BGM は `tools/audio/` の自作シンセで WAV を作って `assets/audio/` に置く
 - 調整値は `scripts/balance.gd`、色とアートの決まりは `scripts/palette.gd` に集めてある
 - 言語：日本語がソース（スクリプトとシーン内の文字列）、英語は `translations/en.po`。シーンの固定の文言は自動で訳され、組み立てる文言と `balance.gd` の名前・説明は表示する所で `tr()`（静的関数では `TranslationServer.translate()`）を通す。初回は OS の言語。タイトル右下とポーズ画面の「Language」で切り替えて `user://settings.cfg` に保存（`scripts/language.gd`）
-- BGM・効果音：オン／オフだけ。音は BGM・SFX の2つのバスに分けて流し、バスごとにミュートする（`scripts/sound_settings.gd`、保存は言語と同じ `user://settings.cfg`）。切り替えのボタンはタイトルとポーズで共通（`scripts/ui/settings_buttons.gd`）
+- BGM・効果音：オン／オフだけ。音は BGM・SFX の2つのバス（`default_bus_layout.tres`。ブラウザは起動後に足したバスの音を鳴らさないので、必ずここに置く）に分けて流し、バスごとにミュートする（`scripts/sound_settings.gd`、保存は言語と同じ `user://settings.cfg`）。切り替えのボタンはタイトルとポーズで共通（`scripts/ui/settings_buttons.gd`）
 - セーブは `user://save.cfg`（`%APPDATA%\NEON GEOMETRY`）
 - ブラウザ版：書き出しプリセット `Web`（スレッドなし、レンダラーは自動で Compatibility／WebGL 2）。タイトルの「終了」は出さない。セーブと設定はブラウザの中（IndexedDB）に残る
 

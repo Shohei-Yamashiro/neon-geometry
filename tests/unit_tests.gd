@@ -407,6 +407,18 @@ func test_shapes_are_built_once_and_shared() -> void:
 	check(Shapes.arc(20.0, 0.0, 1.0, 8, 1.5) != Shapes.arc(21.0, 0.0, 1.0, 8, 1.5), "a different radius is a different arc")
 
 
+# In a browser, a bus added while the game runs is silent (the whole game was, in the first browser build).
+func test_sound_buses_are_in_the_bus_layout() -> void:
+	var layout := load("res://default_bus_layout.tres") as AudioBusLayout
+	check(layout != null, "default_bus_layout.tres should exist")
+	var SoundSettingsScript := load("res://scripts/sound_settings.gd")
+	for bus: String in [SoundSettingsScript.BGM_BUS, SoundSettingsScript.SFX_BUS]:
+		var index := AudioServer.get_bus_index(bus)
+		check(index > 0, "the %s bus should be loaded from the layout" % bus)
+		if index > 0:
+			check(AudioServer.get_bus_send(index) == &"Master", "%s should feed Master" % bus)
+
+
 func test_web_export_preset_runs_without_threads() -> void:
 	var cfg := ConfigFile.new()
 	check(cfg.load("res://export_presets.cfg") == OK, "export_presets.cfg should exist")

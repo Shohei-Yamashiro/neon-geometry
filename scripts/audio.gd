@@ -137,7 +137,10 @@ func play(sound: String, pitch: float = 1.0) -> void:
 	var ids: Array = _voices.get(sound, []).filter(func(id: int) -> bool: return _playback.is_stream_playing(id))
 	if ids.size() < int(spec[2]):
 		var jitter := float(spec[3])
-		var id := _playback.play_stream(_streams[sound], 0.0, float(spec[0]), pitch * (1.0 + _rng.randf_range(-jitter, jitter)))
+		# In a browser each voice is handed to the browser's own mixer and no longer passes through the
+		# Sfx player, so it has to be told the bus itself or the sound switch would not silence it.
+		var id := _playback.play_stream(_streams[sound], 0.0, float(spec[0]), pitch * (1.0 + _rng.randf_range(-jitter, jitter)),
+			AudioServer.PLAYBACK_TYPE_DEFAULT, SoundSettings.SFX_BUS)
 		if id != AudioStreamPlaybackPolyphonic.INVALID_ID:
 			ids.append(id)
 	_voices[sound] = ids

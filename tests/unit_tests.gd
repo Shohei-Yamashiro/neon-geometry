@@ -1607,4 +1607,14 @@ func test_player_keys_win_over_touch() -> void:
 	check(player._input_dir().is_equal_approx(Vector2.RIGHT), "touch strength is capped at 1")
 	player.touch_dir = Vector2(0.4, 0)
 	check(player._input_dir().is_equal_approx(Vector2(0.4, 0)), "a light touch moves slowly")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_UP
+	key.pressed = true
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	check(player._input_dir().is_equal_approx(Vector2.UP), "a held key wins over touch")
+	key.pressed = false
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	check(player._input_dir().is_equal_approx(Vector2(0.4, 0)), "touch steers again once the key is up")
 	player.free()

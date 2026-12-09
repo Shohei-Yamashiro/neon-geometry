@@ -62,7 +62,11 @@ func spawn_pack() -> void:
 func spawn_ring() -> void:
 	var count := Balance.ring_count(game.elapsed)
 	var center: Vector2 = game.camera.spawn_center()
-	var radius: float = game.get_viewport_rect().size.length() * 0.5 + 50.0
+	# Measured to the farthest screen corner, so the ring stays off screen when the view sits off-centre (HUD_SHIFT).
+	var view: Rect2 = game.camera.view_rect()
+	var corner := maxf(center.distance_to(view.position), center.distance_to(Vector2(view.end.x, view.position.y)))
+	corner = maxf(corner, maxf(center.distance_to(view.end), center.distance_to(Vector2(view.position.x, view.end.y))))
+	var radius: float = corner + 50.0
 	var offset := randf() * TAU
 	for i in count:
 		var angle := offset + TAU * float(i) / float(count)

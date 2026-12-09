@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## On-screen controls for touch screens: steering by sliding a finger and a pause button. Only built
-## on devices that report a touch screen, so keyboard play and its hints are unchanged elsewhere.
+## on devices that report a touch screen, so keyboard play is unchanged elsewhere. The hints switch to
+## touch wording on the first touch, so a touch laptop played with keys keeps the keyboard hints.
 
 const TouchSteer := preload("res://scripts/touch_steer.gd")
 const Palette := preload("res://scripts/palette.gd")
@@ -15,6 +16,9 @@ var steer := TouchSteer.new()
 var _game: Node
 var _canvas: Control
 var _pause_finger := -1
+var _was_playing := false
+var _touch_hints := false
+var _drawn_state := []
 
 
 ## Touch screens only (phones, tablets, touch laptops).
@@ -31,9 +35,16 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_controls)
 	add_child(_canvas)
-	if _game != null:
-		_game.title_layer.get_node("Root/Controls").text = TITLE_HINT
-		_game.hud_layer.get_node("Root/Hint").text = PLAY_HINT
+
+
+func _show_touch_hints() -> void:
+	if _touch_hints or _game == null:
+		return
+	_touch_hints = true
+	_game.title_layer.get_node("Root/Controls").text = TITLE_HINT
+	_game.hud_layer.get_node("Root/Hint").text = PLAY_HINT
+	# The pause screen's "Esc / P to resume" line has no touch counterpart: the Resume button says it.
+	_game.pause_layer.get_node("Root/Hint").visible = false
 
 
 func _playing() -> bool:
@@ -49,11 +60,20 @@ func _process(_delta: float) -> void:
 	if player != null:
 		player.touch_dir = steer.direction() if playing else Vector2.ZERO
 	_canvas.visible = playing
-	_canvas.queue_redraw()
+	# Redraw only when something on the layer changed.
+	var state := [playing, _pause_finger != -1, steer.is_active(), steer.base, steer.point]
+	if state != _drawn_state:
+		_drawn_state = state
+		_canvas.queue_redraw()
+	_was_playing = playing
 
 
 func _input(event: InputEvent) -> void:
-	if not _playing():
+	if event is InputEventScreenTouch:
+		_show_touch_hints()
+	# A tap that closes the level-up or pause screen switches to PLAYING before its touch event arrives
+	# here; waiting one frame keeps that tap from also starting to steer.
+	if not _playing() or not _was_playing:
 		return
 	var touch := event as InputEventScreenTouch
 	if touch != null:
@@ -65,13 +85,16 @@ func _input(event: InputEvent) -> void:
 		else:
 			if touch.index == _pause_finger:
 				_pause_finger = -1
-				if touch.position.distance_to(PAUSE_CENTER) <= PAUSE_GRAB * 1.5:
+				if not touch.canceled and touch.position.distance_to(PAUSE_CENTER) <= PAUSE_GRAB * 1.5:
 					_game._pause()
 			steer.release(touch.index)
 		get_viewport().set_input_as_handled()
 		return
 	var drag := event as InputEventScreenDrag
 	if drag != null:
+		# A finger kept down through a pause or level-up starts steering from where it is now.
+		if not steer.is_active() and drag.index != _pause_finger:
+			steer.press(drag.index, drag.position)
 		steer.drag(drag.index, drag.position)
 		get_viewport().set_input_as_handled()
 

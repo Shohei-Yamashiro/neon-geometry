@@ -47,7 +47,7 @@ func _physics_process(delta: float) -> void:
 	if _trail.size() > TRAIL_POINTS:
 		_trail.remove_at(0)
 	queue_redraw()
-	for node in _game.query_enemies(global_position, 40.0):
+	for node in _game.query_enemies(global_position, HIT_MARGIN + Balance.ENEMY_QUERY_MARGIN):
 		if not is_instance_valid(node) or not node.alive or _hit.has(node):
 			continue
 		var reach: float = float(node.radius) + HIT_MARGIN
@@ -76,7 +76,7 @@ func _random_target() -> EnemyScript:
 
 func _explode() -> void:
 	var blast := int(round(float(damage) * Balance.MISSILE_BLAST_RATIO))
-	for node in _game.query_enemies(global_position, blast_radius + 20.0):
+	for node in _game.query_enemies(global_position, blast_radius + Balance.ENEMY_QUERY_MARGIN):
 		if not is_instance_valid(node) or not node.alive or _hit.has(node):
 			continue
 		var d: Vector2 = node.global_position - global_position

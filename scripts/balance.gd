@@ -494,6 +494,13 @@ const ENEMY_BASE_SPEED := 90.0
 const ENEMY_SPEED_RAMP := 0.4
 const ENEMY_MAX_SPEED := 250.0
 const ENEMY_CAP := 220
+# The largest "radius" in ENEMY_KINDS. Anything that looks enemies up in the grid searches this much wider
+# than its own reach, so a big enemy whose centre is further out is still found (a test keeps it in step).
+const ENEMY_MAX_RADIUS := 23.0
+# The grid is built once per tick, after everything has moved: positions in it are up to one tick old.
+# This covers the furthest any enemy travels in a tick (the fastest charge).
+const ENEMY_GRID_SLACK := 17.0
+const ENEMY_QUERY_MARGIN := ENEMY_MAX_RADIUS + ENEMY_GRID_SLACK
 # Scales every contact and shot hit; tuned together with heal drops so HP swings rather than drains.
 const ENEMY_DAMAGE_MULT := 0.85
 const KNOCKBACK := 14.0

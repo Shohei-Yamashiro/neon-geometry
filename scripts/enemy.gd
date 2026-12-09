@@ -38,6 +38,8 @@ var _dash_length := 0.0
 var _dash_start := Vector2.ZERO
 var _slow_time := 0.0
 var _slow_factor := 1.0
+# A stun runs on its own clock: a slow applied before or after it neither stretches nor cuts it short.
+var _stun_time := 0.0
 # Per-kind attack tuning, read from the kind's table entry with the shared constants as defaults.
 var dash_trigger := Balance.DASH_TRIGGER
 var dash_windup := Balance.DASH_WINDUP
@@ -104,8 +106,18 @@ func _ready() -> void:
 
 
 func apply_slow(factor: float, duration: float) -> void:
+	# While a slow is already running the stronger one wins; a fresh slow starts from its own factor.
+	_slow_factor = minf(factor, _slow_factor if _slow_time > 0.0 else 1.0)
 	_slow_time = maxf(_slow_time, duration)
-	_slow_factor = minf(factor, 1.0)
+
+
+# Holds the enemy in place: it neither moves nor turns until the stun runs out.
+func apply_stun(duration: float) -> void:
+	_stun_time = maxf(_stun_time, duration)
+
+
+func is_stunned() -> bool:
+	return _stun_time > 0.0
 
 
 func apply_burn(damage: int, duration: float, spread := 0.0) -> void:
@@ -149,7 +161,7 @@ func needs_redraw() -> bool:
 
 # Looks that hold steady while they last; the body only redraws when one of them toggles.
 func _look() -> int:
-	return (1 if _flash > 0.0 else 0) | (2 if _slow_time > 0.0 else 0) | (4 if _state != State.CHASE else 0) | (8 if _age >= SPAWN_IN else 0)
+	return (1 if _flash > 0.0 else 0) | (2 if _slow_time > 0.0 or _stun_time > 0.0 else 0) | (4 if _state != State.CHASE else 0) | (8 if _age >= SPAWN_IN else 0)
 
 
 func _physics_process(delta: float) -> void:
@@ -164,6 +176,9 @@ func _physics_process(delta: float) -> void:
 	if _slow_time > 0.0:
 		_slow_time -= delta
 		pace = _slow_factor
+	if _stun_time > 0.0:
+		_stun_time -= delta
+		pace = 0.0
 	rotation += _spin * delta * (3.0 if _state == State.WINDUP else 1.0) * pace
 	_update_flames()
 	if not alive or _player == null:
@@ -419,7 +434,7 @@ func _draw() -> void:
 		glow.a = charge
 		var size := r * 0.25 + 3.0 * charge
 		draw_mesh(Shapes.disc(), null, Shapes.at(Vector2.ZERO, Vector2(size, size)), glow)
-	if _slow_time > 0.0:
+	if _slow_time > 0.0 or _stun_time > 0.0:
 		var frost := Palette.hdr(Palette.SLOW, 1.2)
 		frost.a = 0.55
 		draw_mesh(Shapes.arc(radius + 4.0, 0.0, TAU, 20, 1.5), null, Transform2D.IDENTITY, frost)

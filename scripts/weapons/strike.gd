@@ -67,7 +67,7 @@ func land(at: Vector2, radius: float) -> void:
 	Audio.sfx("explode", 0.85)
 	for enemy in enemies_in_circle(at, radius):
 		if is_special():
-			enemy.apply_slow(0.0, Balance.STRIKE_STUN)
+			enemy.apply_stun(Balance.STRIKE_STUN)
 		enemy.take_damage(damage, (enemy.global_position - at).normalized(), KNOCK)
 	if fx:
 		fx.ring(at, Palette.hdr(Palette.STRIKE, 1.8), radius, 0.3)

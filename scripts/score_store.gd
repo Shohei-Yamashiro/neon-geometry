@@ -27,12 +27,29 @@ func load_saved() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK:
 		return
-	records = cfg.get_value("score", "records", [])
+	records = clean_records(cfg.get_value("score", "records", []))
 	var legacy := int(cfg.get_value("score", "best", 0))
 	if records.is_empty() and legacy > 0:
 		records = [{"score": legacy, "date": "", "cleared": false, "time": 0.0}]
 	if not records.is_empty():
 		best = int(records[0]["score"])
+
+
+# Keeps only well-formed entries, so a damaged or hand-edited save can never break the ranking or the result screen.
+static func clean_records(saved: Variant) -> Array:
+	var clean: Array = []
+	if not (saved is Array):
+		return clean
+	for entry: Variant in saved:
+		if not (entry is Dictionary) or not (typeof(entry.get("score")) in [TYPE_INT, TYPE_FLOAT]):
+			continue
+		clean.append({
+			"score": int(entry["score"]),
+			"date": str(entry.get("date", "")),
+			"cleared": bool(entry.get("cleared", false)) if typeof(entry.get("cleared", false)) == TYPE_BOOL else false,
+			"time": float(entry.get("time", 0.0)) if typeof(entry.get("time", 0.0)) in [TYPE_INT, TYPE_FLOAT] else 0.0,
+		})
+	return clean.slice(0, MAX_RECORDS)
 
 
 func save() -> void:

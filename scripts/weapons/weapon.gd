@@ -8,6 +8,8 @@ const SoftDraw := preload("res://scripts/soft_draw.gd")
 # How fast the drawn end of a held beam sweeps across to a new target (pixels per second). Picture only:
 # the hits follow the target at once.
 const BEAM_SWEEP := 2400.0
+# How many candidate spots densest_spot() weighs at most.
+const DENSEST_SAMPLES := 32
 
 var id := ""
 var level := 1
@@ -70,7 +72,7 @@ func nearest_enemy(max_dist: float = INF) -> Node2D:
 
 func enemies_in_circle(at: Vector2, radius: float) -> Array:
 	var result: Array = []
-	for node in game.query_enemies(at, radius + 20.0):
+	for node in game.query_enemies(at, radius + Balance.ENEMY_QUERY_MARGIN):
 		if not is_instance_valid(node) or not node.alive:
 			continue
 		var reach: float = radius + float(node.radius)
@@ -81,10 +83,11 @@ func enemies_in_circle(at: Vector2, radius: float) -> Array:
 
 # Where enemies crowd the most: the enemy within `reach` of the player that has the most others within
 # `radius` of it. Spots closer than `spacing` to one in `avoid` are skipped. Returns null when nothing fits.
+# Counting the crowd around every enemy grows with the square of the horde, so past DENSEST_SAMPLES
+# candidates only an even spread of them is tried: in a crowd that size some sample always sits in the thick of it.
 func densest_spot(reach: float, radius: float, avoid: Array = [], spacing := 0.0) -> Variant:
 	var origin := player.global_position
-	var best: Variant = null
-	var best_count := 0
+	var candidates := PackedVector2Array()
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var at: Vector2 = node.global_position
 		if origin.distance_squared_to(at) > reach * reach:
@@ -94,8 +97,15 @@ func densest_spot(reach: float, radius: float, avoid: Array = [], spacing := 0.0
 			if other.distance_squared_to(at) < spacing * spacing:
 				taken = true
 				break
-		if taken:
-			continue
+		if not taken:
+			candidates.append(at)
+	var best: Variant = null
+	var best_count := 0
+	var step := maxf(1.0, float(candidates.size()) / float(DENSEST_SAMPLES))
+	var pick := 0.0
+	while int(pick) < candidates.size():
+		var at := candidates[int(pick)]
+		pick += step
 		var count := 0
 		for near in game.query_enemies(at, radius):
 			if is_instance_valid(near) and near.alive and at.distance_squared_to(near.global_position) <= radius * radius:

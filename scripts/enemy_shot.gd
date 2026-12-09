@@ -61,7 +61,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _hit_enemies() -> void:
-	for node in _game.query_enemies(global_position, 40.0):
+	for node in _game.query_enemies(global_position, HIT_RADIUS + Balance.ENEMY_QUERY_MARGIN):
 		if not is_instance_valid(node) or not node.alive:
 			continue
 		var reach: float = HIT_RADIUS + float(node.radius)

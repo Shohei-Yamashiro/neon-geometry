@@ -24,8 +24,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	global_position += direction * speed * delta
-	# The grid is one tick old, so search a little wider than the largest enemy reach.
-	for node in _game.query_enemies(global_position, 40.0):
+	for node in _game.query_enemies(global_position, HIT_MARGIN + Balance.ENEMY_QUERY_MARGIN):
 		if not is_instance_valid(node) or not node.alive or _hit.has(node):
 			continue
 		var enemy := node as Node2D

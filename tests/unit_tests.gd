@@ -1618,3 +1618,600 @@ func test_player_keys_win_over_touch() -> void:
 	Input.flush_buffered_events()
 	check(player._input_dir().is_equal_approx(Vector2(0.4, 0)), "touch steers again once the key is up")
 	player.free()
+
+
+# --- Enemy status effects and lookups (review fixes, T-20261210-004) ---
+
+const DT := 1.0 / 60.0
+
+
+func _spawn(game, kind: String, at: Vector2):
+	game.spawner.spawn_enemy(kind, at)
+	var enemies: Array = game.get_tree().get_nodes_in_group("enemies")
+	var enemy = enemies[enemies.size() - 1]
+	enemy.hp = 100000
+	enemy._flank = 0.0
+	return enemy
+
+
+# Steps a node for `seconds` of game time, rebuilding the enemy grid before each tick as the game does.
+func _run(game, node, seconds: float) -> void:
+	for i in int(round(seconds / DT)):
+		game._separate_enemies()
+		node._physics_process(DT)
+
+
+# How long the enemy stood still over `seconds`.
+func _frozen_time(enemy, seconds: float) -> float:
+	var frozen := 0.0
+	for i in int(round(seconds / DT)):
+		var before: Vector2 = enemy.global_position
+		enemy._physics_process(DT)
+		if before.is_equal_approx(enemy.global_position):
+			frozen += DT
+	return frozen
+
+
+func _children_with(game, script_path: String) -> Array:
+	var script := load(script_path)
+	var found: Array = []
+	for child in game.world.get_children():
+		if child.get_script() == script and not child.is_queued_for_deletion():
+			found.append(child)
+	return found
+
+
+func test_stun_and_slow_run_on_separate_clocks() -> void:
+	var game = _new_game()
+	var enemy = _spawn(game, "tri", Vector2(600, 0))
+	enemy.apply_slow(Balance.NOVA_SLOW_FACTOR, Balance.NOVA_SLOW_TIME)
+	enemy.apply_stun(Balance.STRIKE_STUN)
+	var frozen := _frozen_time(enemy, 3.0)
+	check(absf(frozen - Balance.STRIKE_STUN) < 0.05, "a stun on a slowed enemy should last the stun time, got %.2fs" % frozen)
+	enemy.global_position = Vector2(600, 0)
+	enemy._slow_time = 0.0
+	enemy.apply_stun(Balance.STRIKE_STUN)
+	enemy.apply_slow(Balance.NOVA_SLOW_FACTOR, Balance.NOVA_SLOW_TIME)
+	frozen = _frozen_time(enemy, 3.0)
+	check(absf(frozen - Balance.STRIKE_STUN) < 0.05, "a slow must not cut a stun short, got %.2fs" % frozen)
+	enemy._slow_time = 0.0
+	enemy.apply_slow(0.5, 1.0)
+	enemy.apply_slow(0.8, 1.0)
+	check(is_equal_approx(enemy._slow_factor, 0.5), "the stronger of two running slows should win")
+	enemy._slow_time = 0.0
+	enemy.apply_slow(0.8, 1.0)
+	check(is_equal_approx(enemy._slow_factor, 0.8), "a fresh slow starts from its own factor")
+	game.free()
+
+
+func test_slowed_enemy_moves_at_the_slow_pace() -> void:
+	var game = _new_game()
+	var plain = _spawn(game, "tri", Vector2(600, 0))
+	var slowed = _spawn(game, "tri", Vector2(600, 0))
+	slowed.apply_slow(0.5, 10.0)
+	for i in 30:
+		plain._physics_process(DT)
+		slowed._physics_process(DT)
+	var ratio: float = (600.0 - slowed.global_position.x) / (600.0 - plain.global_position.x)
+	check(absf(ratio - 0.5) < 0.01, "a half slow should halve the distance covered, got %.2f" % ratio)
+	game.free()
+
+
+func test_strike_special_stuns_without_touching_the_slow() -> void:
+	var game = _new_game()
+	var enemy = _spawn(game, "tri", Vector2(300, 0))
+	game._separate_enemies()
+	game._add_weapon("strike")
+	var strike = game.weapons["strike"]
+	strike.land(Vector2(300, 0), 80.0)
+	check(not enemy.is_stunned(), "only the special stuns")
+	strike.level = Balance.SPECIAL_STAGE
+	strike.land(Vector2(300, 0), 80.0)
+	check(enemy.is_stunned() and enemy._slow_time <= 0.0, "the special should stun and leave the slow clock alone")
+	game.free()
+
+
+func test_enemy_query_margin_covers_the_enemy_table() -> void:
+	var largest := 0.0
+	var fastest := Balance.ENEMY_MAX_SPEED
+	for kind: String in Balance.ENEMY_KINDS:
+		var data: Dictionary = Balance.ENEMY_KINDS[kind]
+		largest = maxf(largest, float(data["radius"]))
+		fastest = maxf(fastest, float(data["speed"]) * Balance.ENEMY_MAX_SPEED)
+		if data.get("behavior", "") == "dash":
+			fastest = maxf(fastest, float(data.get("dash_speed", Balance.DASH_SPEED)))
+	check(is_equal_approx(Balance.ENEMY_MAX_RADIUS, largest),
+		"ENEMY_MAX_RADIUS should be the largest radius in ENEMY_KINDS (%.1f), got %.1f" % [largest, Balance.ENEMY_MAX_RADIUS])
+	check(Balance.ENEMY_GRID_SLACK >= fastest * DT,
+		"ENEMY_GRID_SLACK should cover the fastest enemy's travel in one tick (%.1f)" % (fastest * DT))
+
+
+func test_big_enemies_are_found_at_their_edge() -> void:
+	var game = _new_game()
+	var weapon = game.weapons["blaster"]
+	var enemy = _spawn(game, "lancer", Vector2.ZERO)
+	var radius := 30.0
+	var missed := 0
+	# Whatever the enemy's place within its grid cell, a circle that just overlaps its rim must find it.
+	for step in 80:
+		enemy.global_position = Vector2(1000.0 + float(step), 500.0 + float(step) * 0.5)
+		game._separate_enemies()
+		for dir: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			var at: Vector2 = enemy.global_position + dir * (radius + float(enemy.radius) - 0.5)
+			if not weapon.enemies_in_circle(at, radius).has(enemy):
+				missed += 1
+	check(missed == 0, "a circle touching a large enemy's rim missed it %d times" % missed)
+	game.free()
+
+
+func test_densest_spot_stays_on_the_crowd_in_a_large_horde() -> void:
+	var game = _new_game()
+	var crowd := Vector2(220, 0)
+	# A thin ring of loners all round, and one tight crowd: far more candidates than are sampled.
+	for i in 60:
+		_spawn(game, "tri", Vector2.from_angle(TAU * float(i) / 60.0) * 390.0)
+	for i in 40:
+		_spawn(game, "tri", crowd + Vector2.from_angle(float(i) * 2.4) * (4.0 + float(i) * 0.8))
+	game._separate_enemies()
+	var weapon = game.weapons["blaster"]
+	check(60 + 40 > weapon.DENSEST_SAMPLES * 2, "the horde should be large enough to be sampled")
+	var spot: Variant = weapon.densest_spot(420.0, 60.0)
+	check(spot != null and (spot as Vector2).distance_to(crowd) < 60.0, "the densest spot should be in the crowd, got %s" % [spot])
+	var second: Variant = weapon.densest_spot(420.0, 60.0, [spot], 150.0)
+	check(second != null and (second as Vector2).distance_to(spot) >= 150.0, "an avoided spot should not be picked again")
+	check(weapon.densest_spot(50.0, 60.0) == null, "nothing in reach gives no spot")
+	game.free()
+
+
+func test_damaged_save_records_are_dropped() -> void:
+	check(ScoreStore.clean_records([1, 2]).is_empty(), "entries that are not dictionaries should be dropped")
+	check(ScoreStore.clean_records("oops").is_empty(), "a save whose records are not a list should give no records")
+	check(ScoreStore.clean_records([{"date": "x"}, {"score": "many"}]).is_empty(), "entries without a numeric score should be dropped")
+	var clean := ScoreStore.clean_records([{"score": 50.0, "cleared": "yes", "time": "long"}, 3, {"score": 20, "date": "d", "cleared": true, "time": 12}])
+	check(clean.size() == 2 and clean[0]["score"] == 50 and clean[0]["cleared"] == false and clean[0]["time"] == 0.0 and clean[0]["date"] == "",
+		"a half-valid entry should be kept with safe defaults, got %s" % [clean])
+	check(clean[1] == {"score": 20, "date": "d", "cleared": true, "time": 12.0}, "a valid entry should survive unchanged, got %s" % [clean[1]])
+	var many: Array = []
+	for i in ScoreStore.MAX_RECORDS + 5:
+		many.append({"score": 100 - i})
+	check(ScoreStore.clean_records(many).size() == ScoreStore.MAX_RECORDS, "the list should be cut to the ranking size")
+	var path := "user://test_damaged_save.cfg"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[score]\nbest=10\nrecords=[1, {\"score\": 77}, \"x\"]\n")
+	file.close()
+	ScoreStore.persist = true
+	var store := ScoreStore.new()
+	store.path = path
+	store.legacy_path = ""
+	store.load_saved()
+	var rank := store.record(500, false, 10.0)
+	ScoreStore.persist = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(rank == 0 and _scores(store) == [500, 77], "a damaged save should load its good entries and keep ranking, got %s" % [_scores(store)])
+
+
+# --- The first six weapons ---
+
+func test_blaster_locks_more_targets_as_it_grows() -> void:
+	var game = _new_game()
+	var blaster = game.weapons["blaster"]
+	var near = _spawn(game, "tri", Vector2(100, 0))
+	_spawn(game, "tri", Vector2(0, 300))
+	_spawn(game, "tri", Vector2(-400, 0))
+	var bullet_path := "res://scripts/bullet.gd"
+	blaster._cd = 0.0
+	blaster._physics_process(DT)
+	var bullets := _children_with(game, bullet_path)
+	check(bullets.size() == 1 and (bullets[0].direction as Vector2).is_equal_approx(Vector2.RIGHT), "Lv1 fires one bullet at the nearest enemy")
+	check(blaster._cd > 0.0, "firing should start the cooldown")
+	var bullet = bullets[0]
+	var hp: int = near.hp
+	for i in 30:
+		if bullet.is_queued_for_deletion():
+			break
+		game._separate_enemies()
+		bullet._physics_process(DT)
+	check(near.hp == hp - bullet.damage and bullet.is_queued_for_deletion(), "a plain bullet hits once and is spent")
+	for old in _children_with(game, bullet_path):
+		old.free()
+	blaster.level = Balance.MILESTONE_STAGE
+	blaster._cd = 0.0
+	blaster._physics_process(DT)
+	bullets = _children_with(game, bullet_path)
+	check(bullets.size() == 2, "the milestone fires at two targets, got %d" % bullets.size())
+	check((bullets[1].direction as Vector2).is_equal_approx(Vector2.DOWN), "the second lock is the second nearest enemy")
+	for old in bullets:
+		old.free()
+	blaster.level = Balance.SPECIAL_STAGE
+	blaster._cd = 0.0
+	blaster._physics_process(DT)
+	bullets = _children_with(game, bullet_path)
+	check(bullets.size() == 3 and bullets[0].pierce == Balance.BLASTER_SPECIAL_PIERCE, "the special fires three piercing bullets")
+	game.free()
+
+
+func test_blaster_holds_fire_with_no_enemy() -> void:
+	var game = _new_game()
+	var blaster = game.weapons["blaster"]
+	blaster._cd = 0.0
+	blaster._physics_process(DT)
+	check(_children_with(game, "res://scripts/bullet.gd").is_empty() and blaster._cd <= 0.0, "with no target the blaster waits, ready")
+	game.free()
+
+
+func test_homing_launches_its_volley_and_missiles_hit() -> void:
+	var game = _new_game()
+	var enemy = _spawn(game, "tri", Vector2(200, 0))
+	game._add_weapon("homing")
+	var homing = game.weapons["homing"]
+	homing._cd = 0.0
+	_run(game, homing, 0.5)
+	var missiles := _children_with(game, "res://scripts/weapons/missile.gd")
+	check(missiles.size() == int(homing.stat("count")), "a volley launches the level's count, got %d" % missiles.size())
+	var hp: int = enemy.hp
+	for i in 180:
+		game._separate_enemies()
+		for missile in _children_with(game, "res://scripts/weapons/missile.gd"):
+			missile._physics_process(DT)
+	check(hp - enemy.hp == missiles.size() * int(missiles[0].damage), "every missile should home in and hit once, dealt %d" % (hp - enemy.hp))
+	check(_children_with(game, "res://scripts/weapons/missile.gd").is_empty(), "spent missiles are removed")
+	game.free()
+
+
+func test_explosive_missile_hits_the_neighbours() -> void:
+	var game = _new_game()
+	var target = _spawn(game, "tri", Vector2(200, 0))
+	var neighbour = _spawn(game, "tri", Vector2(200, 50))
+	var distant = _spawn(game, "tri", Vector2(200, 400))
+	var missile = load("res://scripts/weapons/missile.gd").new()
+	missile.direction = Vector2.RIGHT
+	missile.target = target
+	missile.damage = 10
+	missile.explosive = true
+	game.world.add_child(missile)
+	missile.global_position = Vector2(150, 0)
+	for i in 60:
+		if missile.is_queued_for_deletion():
+			break
+		game._separate_enemies()
+		missile._physics_process(DT)
+	check(target.hp == 100000 - 10, "the missile hits its target")
+	check(neighbour.hp == 100000 - int(round(10.0 * Balance.MISSILE_BLAST_RATIO)), "the blast hits an enemy beside it")
+	check(distant.hp == 100000, "an enemy outside the blast is untouched")
+	game.free()
+
+
+func test_orbit_blades_cut_and_guard() -> void:
+	var game = _new_game()
+	game._add_weapon("orbit")
+	var orbit = game.weapons["orbit"]
+	var blade: Vector2 = orbit._blade_offsets()[0]
+	var enemy = _spawn(game, "hepta", blade)
+	var hp: int = enemy.hp
+	game._separate_enemies()
+	orbit._physics_process(0.001)
+	check(enemy.hp == hp - orbit.damage_of(orbit.stat("damage")), "a blade cuts the enemy it touches")
+	game._separate_enemies()
+	orbit._physics_process(0.001)
+	check(enemy.hp == hp - orbit.damage_of(orbit.stat("damage")), "the same enemy is not cut again within the hit cooldown")
+	orbit._time += Balance.ORBIT_HIT_COOLDOWN
+	enemy.global_position = orbit._blade_offsets()[0]
+	game._separate_enemies()
+	orbit._physics_process(0.001)
+	check(enemy.hp == hp - 2 * orbit.damage_of(orbit.stat("damage")), "after the cooldown it is cut again")
+	var shot = load("res://scripts/enemy_shot.gd").new()
+	game.world.add_child(shot)
+	shot.global_position = orbit._blade_offsets()[1]
+	orbit._physics_process(0.001)
+	check(shot.is_queued_for_deletion(), "a blade erases an enemy shot")
+	orbit.level = Balance.SPECIAL_STAGE
+	check(orbit._blade_offsets().size() == int(orbit.stat("count")) + 1, "the special adds a blade")
+	var bounced = load("res://scripts/enemy_shot.gd").new()
+	bounced.direction = Vector2.LEFT
+	game.world.add_child(bounced)
+	bounced.global_position = orbit._blade_offsets()[0]
+	orbit._physics_process(0.001)
+	check(bounced.reflected and not bounced.is_in_group("enemy_shots") and not bounced.is_queued_for_deletion(),
+		"the special bounces a shot back instead of erasing it")
+	game.free()
+
+
+func test_reflected_shot_hurts_enemies_not_the_player() -> void:
+	var game = _new_game()
+	var enemy = _spawn(game, "tri", Vector2(100, 0))
+	var shot = load("res://scripts/enemy_shot.gd").new()
+	shot.direction = Vector2.LEFT
+	game.world.add_child(shot)
+	shot.global_position = Vector2(60, 0)
+	shot.reflect(Vector2.RIGHT, 9)
+	check((shot.direction as Vector2).is_equal_approx(Vector2.RIGHT), "the shot should bounce off the blade's face")
+	for i in 30:
+		if shot.is_queued_for_deletion():
+			break
+		game._separate_enemies()
+		shot._physics_process(DT)
+	check(enemy.hp == 100000 - 9 and shot.is_queued_for_deletion(), "a reflected shot hits the enemy in its way")
+	check(game.player.hp == game.player.max_hp, "and never the player")
+	game.free()
+
+
+func test_nova_wave_hits_once_and_slows_from_the_milestone() -> void:
+	var game = _new_game()
+	var inside = _spawn(game, "hepta", Vector2(70, 0))
+	var outside = _spawn(game, "hepta", Vector2(400, 0))
+	game._add_weapon("nova")
+	var nova = game.weapons["nova"]
+	nova._cd = 0.0
+	_run(game, nova, Balance.NOVA_EXPAND + 0.3)
+	check(inside.hp == 100000 - nova.damage_of(nova.stat("damage")), "the wave hits an enemy inside it exactly once")
+	check(outside.hp == 100000, "an enemy beyond the wave is untouched")
+	check(inside._slow_time <= 0.0, "below the milestone the wave does not slow")
+	check(nova._waves.is_empty(), "a finished wave is removed")
+	nova.level = Balance.MILESTONE_STAGE
+	nova._cd = 0.0
+	inside.global_position = Vector2(70, 0)
+	_run(game, nova, Balance.NOVA_EXPAND + 0.3)
+	check(inside._slow_time > 0.0 and is_equal_approx(inside._slow_factor, Balance.NOVA_SLOW_FACTOR), "the milestone wave slows what it hits")
+	game.free()
+
+
+func test_nova_special_shield_ticks_inside_its_ring() -> void:
+	var game = _new_game()
+	var inside = _spawn(game, "hepta", Vector2(Balance.RING_RADIUS - 30.0, 0))
+	var outside = _spawn(game, "hepta", Vector2(Balance.RING_RADIUS + 80.0, 0))
+	game._add_weapon("nova")
+	var nova = game.weapons["nova"]
+	nova.level = Balance.SPECIAL_STAGE
+	game._separate_enemies()
+	nova._physics_process(DT)
+	var tick: int = maxi(1, int(round(float(nova.damage_of(nova.stat("damage"))) * Balance.AURA_DAMAGE_RATIO)))
+	check(inside.hp == 100000 - tick and inside._slow_time > 0.0, "the shield hurts and slows what is inside it")
+	check(outside.hp == 100000, "the shield leaves what is outside alone")
+	check(nova._waves.is_empty(), "the special keeps a shield up instead of sending waves")
+	nova._physics_process(DT)
+	check(inside.hp == 100000 - tick, "the shield waits for its next tick")
+	game.free()
+
+
+func test_laser_pierces_a_line_and_adds_beams() -> void:
+	var game = _new_game()
+	var ahead = _spawn(game, "tri", Vector2(300, 0))
+	var further = _spawn(game, "tri", Vector2(600, 4))
+	var behind = _spawn(game, "tri", Vector2(-350, 0))
+	var aside = _spawn(game, "tri", Vector2(0, 380))
+	var beyond = _spawn(game, "tri", Vector2(Balance.LASER_LENGTH + 100.0, 0))
+	game._add_weapon("laser")
+	var laser = game.weapons["laser"]
+	var damage: int = laser.damage_of(laser.stat("damage"))
+	laser._cd = 0.0
+	laser._physics_process(DT)
+	check(ahead.hp == 100000 - damage and further.hp == 100000 - damage, "the beam pierces every enemy on its line")
+	check(behind.hp == 100000 and aside.hp == 100000, "Lv1 fires one beam, toward the nearest enemy")
+	check(beyond.hp == 100000, "the beam ends at its length")
+	laser.level = Balance.MILESTONE_STAGE
+	damage = laser.damage_of(laser.stat("damage"))
+	laser._cd = 0.0
+	ahead.global_position = Vector2(300, 0)
+	laser._physics_process(DT)
+	check(behind.hp == 100000 - damage and aside.hp == 100000, "the milestone adds a beam straight behind")
+	laser.level = Balance.SPECIAL_STAGE
+	laser._cd = 0.0
+	ahead.global_position = Vector2(300, 0)
+	laser._physics_process(DT)
+	check(aside.hp < 100000, "the special fires a cross of four beams")
+	game.free()
+
+
+func test_wings_strike_behind_and_sweep_forward_from_the_milestone() -> void:
+	var game = _new_game()
+	game.player.facing = Vector2.RIGHT
+	var behind = _spawn(game, "hepta", Vector2(-70, 0))
+	var ahead = _spawn(game, "hepta", Vector2(70, 0))
+	game._add_weapon("wings")
+	var wings = game.weapons["wings"]
+	var damage: int = wings.damage_of(wings.stat("damage"))
+	wings._cd = 0.0
+	game._separate_enemies()
+	wings._physics_process(DT)
+	check(behind.hp == 100000 - damage, "the wings cut what is behind the ship")
+	check(ahead.hp == 100000, "and leave what is ahead alone")
+	_run(game, wings, 1.0)
+	check(ahead.hp == 100000 and wings._sweep_t < 0.0, "below the milestone there is no forward sweep")
+	wings.level = Balance.MILESTONE_STAGE
+	damage = wings.damage_of(wings.stat("damage"))
+	behind.global_position = Vector2(-70, 0)
+	ahead.global_position = Vector2(70, 0)
+	wings._cd = 0.0
+	_run(game, wings, Balance.ECHO_DELAY + 0.3)
+	var sweep := int(round(float(damage) * Balance.WINGS_SWEEP_RATIO))
+	var cross: int = maxi(1, int(round(float(sweep) * Balance.WINGS_CROSS_RATIO)))
+	check(ahead.hp == 100000 - sweep - cross, "the milestone sweeps forward and the crossing wings strike dead ahead again, dealt %d" % (100000 - ahead.hp))
+	game.free()
+
+
+# --- The run: pause, level-up, finish ---
+
+func test_pause_freezes_the_world_and_resume_restores_it() -> void:
+	var game = _new_game()
+	game._pause()
+	check(game.phase == game.Phase.PAUSED and game.world.process_mode == Node.PROCESS_MODE_DISABLED and game.pause_layer.visible,
+		"pausing freezes the world and shows the menu")
+	var elapsed: float = game.elapsed
+	game._process(1.0)
+	check(game.elapsed == elapsed, "the clock stops while paused")
+	game._pause()
+	game._start_game()
+	check(game.phase == game.Phase.PAUSED, "pause and start do nothing while already paused")
+	game._resume()
+	check(game.phase == game.Phase.PLAYING and game.world.process_mode == Node.PROCESS_MODE_INHERIT and not game.pause_layer.visible,
+		"resuming restores the world")
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(game.phase == game.Phase.PAUSED, "losing focus mid-run pauses")
+	game.free()
+
+
+func test_level_up_opens_choices_and_applies_the_pick() -> void:
+	var game = _new_game()
+	game._on_gem_collected(game.xp_to_next)
+	check(game.level == 2 and game.pending_levels == 1 and game.xp == 0, "enough XP levels up and queues a choice")
+	game._process(0.0)
+	check(game.phase == game.Phase.LEVEL_UP and game.world.process_mode == Node.PROCESS_MODE_DISABLED, "a queued level opens the choices and freezes the world")
+	check(game.level_choices.size() == 3 and game.upgrade_layer.visible, "three choices are offered")
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(game.phase == game.Phase.LEVEL_UP, "losing focus on the choices keeps them open")
+	var pick: String = game.level_choices[0]
+	var before: int = game.item_level(pick)
+	game._on_choice_pressed(5)
+	check(game.phase == game.Phase.LEVEL_UP, "a press outside the offered choices is ignored")
+	game._on_choice_pressed(0)
+	check(game.item_level(pick) == before + 1, "the pick goes up one stage")
+	check(game.phase == game.Phase.PLAYING and game.world.process_mode == Node.PROCESS_MODE_INHERIT and not game.upgrade_layer.visible,
+		"picking resumes the run")
+	game._on_choice_pressed(0)
+	check(game.item_level(pick) == before + 1, "a second press after the pick does nothing")
+	game.free()
+
+
+func test_several_levels_from_one_gem_are_offered_one_by_one() -> void:
+	var game = _new_game()
+	game._on_gem_collected(game.xp_to_next + Balance.xp_to_next(2) + 1)
+	check(game.level == 3 and game.pending_levels == 2 and game.xp == 1, "a big gem can give two levels and keeps the remainder")
+	game._process(0.0)
+	game._on_choice_pressed(0)
+	check(game.pending_levels == 1 and game.phase == game.Phase.PLAYING, "one choice is taken at a time")
+	game._process(0.0)
+	check(game.phase == game.Phase.LEVEL_UP and game.pending_levels == 0, "the next frame offers the second")
+	game.free()
+
+
+func test_maxed_build_turns_levels_into_healing_or_points() -> void:
+	var game = _new_game()
+	for id: String in Balance.WEAPON_ORDER.slice(1, Balance.MAX_WEAPONS):
+		game._add_weapon(id)
+	for id in game.weapons:
+		game.weapons[id].level = Balance.SPECIAL_STAGE
+	for id: String in Balance.PASSIVE_ORDER.slice(0, Balance.MAX_PASSIVES):
+		game.passives[id] = Balance.MAX_STAGE
+	check(game._roll_choices().is_empty(), "a maxed build has nothing left to offer")
+	game.pending_levels = 2
+	game.player.hp = game.player.max_hp - 10
+	game._open_level_up()
+	check(game.phase == game.Phase.PLAYING and game.player.hp == game.player.max_hp and game.score == 0, "a hurt player is healed, up to max HP")
+	game._open_level_up()
+	check(game.score == Balance.OVERFLOW_SCORE and game.overflow_score == Balance.OVERFLOW_SCORE and game.pending_levels == 0,
+		"at full HP the level is banked as points")
+	game.free()
+
+
+func test_time_up_clears_the_field_and_scores_the_bonuses() -> void:
+	ScoreStore.persist = false
+	var game = _new_game()
+	var enemy = _spawn(game, "tri", Vector2(300, 0))
+	var shot = load("res://scripts/enemy_shot.gd").new()
+	game.world.add_child(shot)
+	game.score = 1000
+	game.pending_levels = 1
+	game.player.hp = 60
+	game.elapsed = Balance.TIME_LIMIT - 0.001
+	game._process(0.01)
+	check(game.phase == game.Phase.GAME_OVER and game.cleared, "reaching the time limit clears the run")
+	check(game.score == 1000 + Balance.CLEAR_BONUS + 60 * Balance.HP_BONUS_PER_POINT, "the clear and remaining-HP bonuses are added, got %d" % game.score)
+	check(enemy.is_queued_for_deletion() and shot.is_queued_for_deletion(), "the field is wiped on a clear")
+	check(game.pending_levels == 0 and game.world.process_mode == Node.PROCESS_MODE_DISABLED, "nothing more happens after the end")
+	check(game.scores.records.size() == 1 and game.scores.records[0]["cleared"] == true, "the run is recorded as cleared")
+	var score: int = game.score
+	game._finish(false)
+	game._on_gem_collected(999)
+	check(game.score == score and game.cleared and game.level == 1, "a finished run cannot finish or level again")
+	game.free()
+
+
+func test_death_ends_the_run_without_bonuses() -> void:
+	ScoreStore.persist = false
+	var game = _new_game()
+	game.score = 700
+	game.elapsed = 42.0
+	game.player.take_hit(9999)
+	check(game.phase == game.Phase.GAME_OVER and not game.cleared and not game.player.alive, "dying ends the run")
+	check(game.score == 700, "no bonus is added on a death")
+	check(game.scores.records.size() == 1 and game.scores.records[0]["cleared"] == false and is_equal_approx(game.scores.records[0]["time"], 42.0),
+		"the run is recorded with its survival time")
+	game.free()
+
+
+# --- Enemy behaviours ---
+
+func test_dasher_winds_up_then_charges_past_the_player() -> void:
+	var game = _new_game()
+	var dasher = _spawn(game, "dasher", Vector2(200, 0))
+	dasher._action_cd = 0.0
+	dasher._physics_process(DT)
+	check(dasher._state == dasher.State.WINDUP, "in range and off cooldown, a dasher starts its wind-up")
+	var held: Vector2 = dasher.global_position
+	for i in int(Balance.DASH_WINDUP / DT) - 2:
+		dasher._physics_process(DT)
+	check(dasher._state == dasher.State.WINDUP and dasher.global_position.is_equal_approx(held), "it stands still for the whole wind-up")
+	for i in 4:
+		dasher._physics_process(DT)
+	check(dasher._state == dasher.State.DASH, "then it charges")
+	for i in 120:
+		if dasher._state == dasher.State.CHASE:
+			break
+		dasher._physics_process(DT)
+	check(dasher._state == dasher.State.CHASE and dasher._action_cd > 0.0, "the charge ends and goes on cooldown")
+	check(dasher.global_position.x < -Balance.DASH_OVERSHOOT * 0.8 and absf(dasher.global_position.y) < 1.0,
+		"the charge runs straight past where the player stood, ended at %s" % [dasher.global_position])
+	game.free()
+
+
+func test_knockback_and_pull_do_not_bend_a_charge() -> void:
+	var game = _new_game()
+	var dasher = _spawn(game, "dasher", Vector2(200, 0))
+	dasher._action_cd = 0.0
+	dasher._physics_process(DT)
+	var at: Vector2 = dasher.global_position
+	dasher.take_damage(1, Vector2.UP, 50.0)
+	dasher.pull(Vector2.DOWN, 30.0)
+	check(dasher.global_position.is_equal_approx(at), "an enemy winding up is not pushed or pulled")
+	var chaser = _spawn(game, "tri", Vector2(300, 100))
+	at = chaser.global_position
+	chaser.take_damage(1, Vector2.UP, 50.0)
+	check(chaser.global_position.is_equal_approx(at + Vector2.UP * 50.0), "a chasing enemy is knocked back")
+	game.free()
+
+
+func test_battery_fires_a_fan_centred_on_the_player() -> void:
+	var game = _new_game()
+	var battery = _spawn(game, "battery", Vector2(300, 0))
+	battery._action_cd = 0.0
+	battery._physics_process(DT)
+	check(battery._state == battery.State.WINDUP, "in range and off cooldown, a shooter starts its wind-up")
+	for i in int(Balance.SHOT_WINDUP / DT) + 2:
+		battery._physics_process(DT)
+	var shots: Array = game.get_tree().get_nodes_in_group("enemy_shots")
+	check(shots.size() == 3, "a battery fires three shots, got %d" % shots.size())
+	if shots.size() == 3:
+		check((shots[1].direction as Vector2).is_equal_approx(Vector2.LEFT), "the middle shot aims at the player")
+		check(is_equal_approx((shots[0].direction as Vector2).angle_to(shots[2].direction), 2.0 * Balance.SHOT_FAN), "the outer shots spread by the fan angle")
+	check(battery._state == battery.State.CHASE and battery._action_cd > 0.0, "after firing it goes back to chasing, on cooldown")
+	game.free()
+
+
+func test_enemy_shot_hurts_the_player_once_and_is_spent() -> void:
+	var game = _new_game()
+	var shot = load("res://scripts/enemy_shot.gd").new()
+	shot.direction = Vector2.LEFT
+	shot.damage = 7
+	game.world.add_child(shot)
+	shot.global_position = Vector2(40, 0)
+	for i in 30:
+		if shot.is_queued_for_deletion():
+			break
+		shot._physics_process(DT)
+	check(game.player.hp == game.player.max_hp - 7 and shot.is_queued_for_deletion(), "a shot that reaches the player hurts and disappears")
+	var late = load("res://scripts/enemy_shot.gd").new()
+	game.world.add_child(late)
+	late._age = Balance.SHOT_LIFETIME
+	late._physics_process(DT)
+	check(late.is_queued_for_deletion(), "a shot that never lands expires")
+	game.free()

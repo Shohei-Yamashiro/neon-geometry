@@ -120,7 +120,7 @@ func _contact_damage(delta: float) -> void:
 		return
 	var touching: Array[int] = []
 	var game := get_tree().get_first_node_in_group("game")
-	for node in game.query_enemies(global_position, 60.0):
+	for node in game.query_enemies(global_position, hurt_radius + Balance.ENEMY_QUERY_MARGIN):
 		if not is_instance_valid(node) or not node.alive:
 			continue
 		var enemy := node as Node2D

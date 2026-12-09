@@ -26,12 +26,13 @@
 | `scripts/soft_draw.gd` | 帯・光線を端の辺が見えない形で描く部品（`beam`・`glow`）。演出で矩形を使うときはこれを通す（突進の予告線は例外） |
 | `scripts/shapes.gd` | 形の変わらない図形（敵・自機・ジェム・HUD 以外の輪郭や塗り）を一度だけメッシュにして使い回す部品。`draw_polyline`・`draw_colored_polygon`・`draw_circle`・`draw_arc` は描き直すたびに GPU へ頂点を送り直して重いので、毎フレーム描き直すものはこれを通す（色は `draw_mesh` の modulate、位置と回転は transform。ずらして描くときは `Shapes.reach` で描く範囲を伝える。線の太さを保ったまま大きさが変わる形には使えない） |
 | `scripts/spawner.gd` | 敵の出現（画面端の群れ・包囲リング）と、離れすぎた敵の呼び戻し |
-| `scripts/player.gd` | 自機（移動・HP・再生） |
+| `scripts/player.gd` | 自機（移動・HP・再生）。移動はキー優先、押していないときはタッチの `touch_dir` |
+| `scripts/touch_steer.gd` | タッチの移動の決まり（ノードなし）：指を置いた所を中心に、滑らせた方へ進む（見えないスティック。画面のどこでも、どちらの手でも。T-20261209-003） |
 | `scripts/enemy.gd`・`enemy_shot.gd` | 敵（追跡・突進・砲台）と敵弾（周回シールドで反射） |
 | `scripts/gem.gd`・`heal_pickup.gd` | 経験値（段階表示と合体）・回復アイテム |
 | `scripts/bullet.gd` | 自機の弾 |
 | `scripts/weapons/` | 武器。`weapon.gd` が基底。blaster（ブラスター）・homing＋missile（誘導弾）・orbit（周回シールド）・nova（衝撃波）・wings（光の翼）・laser（レーザー）・chain（連鎖電撃）・tesseract（テセラクト）・mine（設置機雷）・drain（ドレインリンク）・gravity（重力井戸）・prism（プリズム）・shuttle（シャトルキャノン）・strike（サテライトレイ）・burst（チャージバースト）。`weapon.gd` の `densest_spot` は敵の密集地を探す（重力井戸・サテライトレイが使う） |
-| `scripts/camera_rig.gd` | カメラ（進行方向への先回り・揺れ） |
+| `scripts/camera_rig.gd` | カメラ（進行方向への先回り・揺れ）。上の帯の半分（44px）だけ狙いを上げ、自機を帯の下の範囲の真ん中に置く。敵の出現位置は自機中心の枠（`spawn_center`・`spawn_rect`）で決め、難しさを変えない |
 | `scripts/score_store.gd` | ハイスコア TOP10 の記録と保存（旧 TestGame の保存先からの引き継ぎも） |
 | `scripts/audio.gd` | 効果音と BGM の再生 |
 | `scripts/background.gd`・`fx.gd`・`fx_particles.gdshader` | 背景とパーティクル |
@@ -41,6 +42,7 @@
 | `scripts/language.gd` | 表示言語（OS 判定・保存・切り替え） |
 | `scripts/sound_settings.gd` | BGM・効果音のオン／オフ（バスのミュートと保存） |
 | `translations/en.po` | 英語の翻訳（日本語の文言が msgid） |
+| `scripts/ui/touch_controls.gd` | タッチの端末だけに出す層：指を置いた所の輪と指の位置、ポーズのボタン（HUD 右上）、タイトルと HUD の操作説明のタッチ向けの文言 |
 | `scripts/ui/` | UI 画面ごとのスクリプト（シーンと同名。`status_panel.gd` は HUD 左上、`ui_text.gd` は共通の文字列処理、`settings_buttons.gd` はタイトルとポーズの「言語・BGM・効果音」のボタン） |
 | `assets/fonts/` | M PLUS 1・Noto Sans Symbols 2（OFL） |
 | `assets/audio/` | 生成した効果音と BGM（`tools/audio/generate_audio.gd` の出力） |

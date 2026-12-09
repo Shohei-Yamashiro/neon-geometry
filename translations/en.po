@@ -671,14 +671,8 @@ msgstr "On"
 msgid "オフ"
 msgstr "Off"
 
-msgid "スマホ操作の試作（選んでください）"
-msgstr "Touch control prototypes (pick one)"
+msgid "移動  触った方へ進む（画面のどこでも）      攻撃  自動      ポーズ  右上の ‖"
+msgstr "Move  Touch where to go (anywhere)      Attack  Auto      Pause  ‖ top right"
 
-msgid "A：指を置いた所に出る"
-msgstr "A: Stick where you touch"
-
-msgid "B：左下に固定"
-msgstr "B: Fixed stick, lower left"
-
-msgid "C：指の方へ進む"
-msgstr "C: Move toward your finger"
+msgid "触った方へ進む    武器は自動で攻撃    右上の ‖ でポーズ"
+msgstr "Touch where to go    Weapons fire on their own    ‖ top right to pause"

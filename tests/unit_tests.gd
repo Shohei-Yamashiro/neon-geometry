@@ -15,7 +15,7 @@ const AudioScript := preload("res://scripts/audio.gd")
 const Synth := preload("res://tools/audio/synth.gd")
 const FxScript := preload("res://scripts/fx.gd")
 const Shapes := preload("res://scripts/shapes.gd")
-const TouchStick := preload("res://scripts/touch_stick.gd")
+const TouchSteer := preload("res://scripts/touch_steer.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 
 var _current := ""
@@ -1579,45 +1579,25 @@ func test_enemy_body_redraws_only_when_its_look_changes() -> void:
 	game.free()
 
 
-# --- Touch controls (prototype, T-20261209-003) ---
-func test_touch_stick_floating() -> void:
-	var stick := TouchStick.new(TouchStick.Mode.FLOATING)
-	check(not stick.press(0, Vector2(900, 400)), "floating stick ignores the right half")
-	check(stick.press(1, Vector2(300, 400)), "floating stick starts where the finger lands")
-	check(stick.direction(Vector2.ZERO) == Vector2.ZERO, "no direction before the finger moves")
-	stick.drag(1, Vector2(300 + TouchStick.RADIUS, 400))
-	check(stick.direction(Vector2.ZERO).is_equal_approx(Vector2.RIGHT), "full push gives full strength")
-	stick.drag(1, Vector2(300 + TouchStick.RADIUS * 3.0, 400))
-	check(stick.base.is_equal_approx(Vector2(300 + TouchStick.RADIUS * 2.0, 400)), "the base follows a long drag")
-	stick.drag(1, stick.base + Vector2(0, -TouchStick.RADIUS * 0.5))
-	var half := stick.direction(Vector2.ZERO)
-	check(half.y < 0.0 and half.length() > 0.3 and half.length() < 0.7, "a half push gives about half strength")
-	stick.drag(2, Vector2(0, 0))
-	check(stick.direction(Vector2.ZERO).is_equal_approx(half), "another finger does not move the stick")
-	stick.release(1)
-	check(not stick.is_active() and stick.direction(Vector2.ZERO) == Vector2.ZERO, "lifting the finger stops")
-
-
-func test_touch_stick_fixed() -> void:
-	var stick := TouchStick.new(TouchStick.Mode.FIXED)
-	check(not stick.press(0, Vector2(640, 360)), "fixed stick must be grabbed near its base")
-	check(stick.press(0, TouchStick.FIXED_CENTER + Vector2(40, 0)), "fixed stick grabbed near its base")
-	check(stick.base == TouchStick.FIXED_CENTER, "fixed base does not move to the finger")
-	stick.drag(0, TouchStick.FIXED_CENTER + Vector2(0, TouchStick.RADIUS * 4.0))
-	check(stick.base == TouchStick.FIXED_CENTER, "fixed base stays on a long drag")
-	check(stick.direction(Vector2.ZERO).is_equal_approx(Vector2.DOWN), "fixed stick points at the finger")
-
-
-func test_touch_stick_follow() -> void:
-	var stick := TouchStick.new(TouchStick.Mode.FOLLOW)
+# --- Touch controls (T-20261209-003: the ship heads for the finger) ---
+func test_touch_steer() -> void:
+	var steer := TouchSteer.new()
 	var ship := Vector2(640, 360)
-	check(stick.press(0, ship + Vector2(0, 300)), "follow mode takes a touch anywhere")
-	check(stick.direction(ship).is_equal_approx(Vector2.DOWN), "far finger gives full speed toward it")
-	stick.drag(0, ship + Vector2(TouchStick.FOLLOW_STOP * 0.5, 0))
-	check(stick.direction(ship) == Vector2.ZERO, "the ship stops on the finger")
-	stick.drag(0, ship + Vector2(-(TouchStick.FOLLOW_STOP + TouchStick.FOLLOW_FULL) * 0.5, 0))
-	var slow := stick.direction(ship)
-	check(slow.x < 0.0 and slow.length() < 1.0, "slows down near the finger")
+	check(steer.direction(ship) == Vector2.ZERO, "no finger, no movement")
+	check(steer.press(0, Vector2(20, 700)), "a finger anywhere steers (left hand)")
+	steer.release(0)
+	check(steer.press(1, ship + Vector2(0, 300)), "a finger anywhere steers (right side)")
+	check(not steer.press(2, Vector2(100, 100)), "a second finger does not take over")
+	check(steer.direction(ship).is_equal_approx(Vector2.DOWN), "far finger gives full speed toward it")
+	steer.drag(2, Vector2(100, 100))
+	check(steer.direction(ship).is_equal_approx(Vector2.DOWN), "the second finger's drag is ignored")
+	steer.drag(1, ship + Vector2(TouchSteer.STOP * 0.5, 0))
+	check(steer.direction(ship) == Vector2.ZERO, "the ship stops under the finger")
+	steer.drag(1, ship + Vector2(-(TouchSteer.STOP + TouchSteer.FULL) * 0.5, 0))
+	var slow := steer.direction(ship)
+	check(slow.x < 0.0 and slow.length() > 0.3 and slow.length() < 0.7, "slows down near the finger")
+	steer.release(1)
+	check(not steer.is_active() and steer.direction(ship) == Vector2.ZERO, "lifting the finger stops")
 
 
 func test_player_keys_win_over_touch() -> void:

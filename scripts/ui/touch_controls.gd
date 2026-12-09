@@ -1,5 +1,5 @@
 extends CanvasLayer
-## On-screen controls for touch screens: steering toward the finger and a pause button. Only built
+## On-screen controls for touch screens: steering by sliding a finger and a pause button. Only built
 ## on devices that report a touch screen, so keyboard play and its hints are unchanged elsewhere.
 
 const TouchSteer := preload("res://scripts/touch_steer.gd")
@@ -8,8 +8,8 @@ const Palette := preload("res://scripts/palette.gd")
 const PAUSE_CENTER := Vector2(1075.0, 44.0)
 const PAUSE_RADIUS := 30.0
 const PAUSE_GRAB := 44.0
-const TITLE_HINT := "移動  触った方へ進む（画面のどこでも）      攻撃  自動      ポーズ  右上の ‖"
-const PLAY_HINT := "触った方へ進む    武器は自動で攻撃    右上の ‖ でポーズ"
+const TITLE_HINT := "移動  指を滑らせた方へ（画面のどこでも）      攻撃  自動      ポーズ  右上の ‖"
+const PLAY_HINT := "指を滑らせた方へ移動    武器は自動で攻撃    右上の ‖ でポーズ"
 
 var steer := TouchSteer.new()
 var _game: Node
@@ -47,8 +47,7 @@ func _process(_delta: float) -> void:
 		_pause_finger = -1
 	var player: Node2D = _game.player if _game != null else null
 	if player != null:
-		var ship := player.get_global_transform_with_canvas().origin
-		player.touch_dir = steer.direction(ship) if playing else Vector2.ZERO
+		player.touch_dir = steer.direction() if playing else Vector2.ZERO
 	_canvas.visible = playing
 	_canvas.queue_redraw()
 
@@ -84,7 +83,10 @@ func _draw_controls() -> void:
 	_canvas.draw_arc(PAUSE_CENTER, PAUSE_RADIUS, 0.0, TAU, 40, pause_color, 2.0, true)
 	for side in [-1.0, 1.0]:
 		_canvas.draw_rect(Rect2(PAUSE_CENTER + Vector2(side * 7.0 - 3.5, -11.0), Vector2(7.0, 22.0)), pause_color)
-	# A soft ring under the finger shows where the ship is heading.
+	# While a finger is down, a faint ring marks the centre and a small knob follows the slide.
 	if steer.is_active():
-		_canvas.draw_circle(steer.point, 26.0, Color(Palette.PLAYER, 0.12))
-		_canvas.draw_arc(steer.point, 26.0, 0.0, TAU, 32, Color(Palette.PLAYER, 0.55), 2.0, true)
+		var radius := TouchSteer.RADIUS
+		_canvas.draw_circle(steer.base, radius, Color(Palette.PLAYER, 0.08))
+		_canvas.draw_arc(steer.base, radius, 0.0, TAU, 48, Color(Palette.PLAYER, 0.4), 2.0, true)
+		_canvas.draw_circle(steer.knob(), 26.0, Color(Palette.PLAYER, 0.3))
+		_canvas.draw_arc(steer.knob(), 26.0, 0.0, TAU, 32, Color(1, 1, 1, 0.7), 2.0, true)

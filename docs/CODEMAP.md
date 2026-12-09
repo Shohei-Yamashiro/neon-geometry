@@ -32,7 +32,7 @@
 | `scripts/gem.gd`・`heal_pickup.gd` | 経験値（段階表示と合体）・回復アイテム |
 | `scripts/bullet.gd` | 自機の弾 |
 | `scripts/weapons/` | 武器。`weapon.gd` が基底。blaster（ブラスター）・homing＋missile（誘導弾）・orbit（周回シールド）・nova（衝撃波）・wings（光の翼）・laser（レーザー）・chain（連鎖電撃）・tesseract（テセラクト）・mine（設置機雷）・drain（ドレインリンク）・gravity（重力井戸）・prism（プリズム）・shuttle（シャトルキャノン）・strike（サテライトレイ）・burst（チャージバースト）。`weapon.gd` の `densest_spot` は敵の密集地を探す（重力井戸・サテライトレイが使う） |
-| `scripts/camera_rig.gd` | カメラ（進行方向への先回り・揺れ） |
+| `scripts/camera_rig.gd` | カメラ（進行方向への先回り・揺れ）。上の帯の半分（44px）だけ狙いを上げ、自機を帯の下の範囲の真ん中に置く。敵の出現位置は自機中心の枠（`spawn_center`・`spawn_rect`）で決め、難しさを変えない |
 | `scripts/score_store.gd` | ハイスコア TOP10 の記録と保存（旧 TestGame の保存先からの引き継ぎも） |
 | `scripts/audio.gd` | 効果音と BGM の再生 |
 | `scripts/background.gd`・`fx.gd`・`fx_particles.gdshader` | 背景とパーティクル |

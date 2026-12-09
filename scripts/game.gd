@@ -563,7 +563,7 @@ func _build_world() -> void:
 	_add_weapon(Balance.STARTING_WEAPON)
 	camera = CameraRig.new()
 	add_child(camera)
-	camera.global_position = player.global_position
+	camera.global_position = player.global_position + CameraRig.HUD_SHIFT
 	camera.make_current()
 	background.camera = camera
 	title_deco = TitleDecoScript.new()

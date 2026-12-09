@@ -7,6 +7,9 @@ const LOOK_SMOOTH_MOVING := 0.7
 const LOOK_SMOOTH_STOPPING := 0.4
 const SHAKE_MAX := 9.0
 const SHAKE_DECAY := 2.2
+## The HUD band covers the top 88 px, so the camera aims half that much above the ship: the ship then
+## sits in the middle of the part of the screen that is left (T-20261209-003).
+const HUD_SHIFT := Vector2(0.0, -44.0)
 
 var trauma := 0.0
 var look_offset := Vector2.ZERO
@@ -36,12 +39,24 @@ func follow(target: Node2D, velocity: Vector2, max_speed: float, delta: float) -
 		_smooth_damp_look(look_offset, LOOK_SMOOTH_STOPPING, delta)
 	else:
 		_smooth_damp_look(move_ratio * LOOK_AHEAD, LOOK_SMOOTH_MOVING, delta)
-	global_position = target.global_position + look_offset
+	global_position = target.global_position + look_offset + HUD_SHIFT
 
 
 func view_rect() -> Rect2:
 	var size := get_viewport_rect().size
 	return Rect2(get_screen_center_position() - size * 0.5, size)
+
+
+# Spawning keeps the ship-centred frame it had before HUD_SHIFT, so the shift moves the view without
+# bringing enemies closer from below (the bots measured that as clearly harder). The top edge stays at
+# the real screen edge, so nothing appears under the HUD band.
+func spawn_center() -> Vector2:
+	return get_screen_center_position() - HUD_SHIFT
+
+
+func spawn_rect() -> Rect2:
+	var view := view_rect()
+	return Rect2(view.position, view.size + Vector2(0.0, -HUD_SHIFT.y))
 
 
 # Critically damped spring, so the camera eases in and out without overshoot.

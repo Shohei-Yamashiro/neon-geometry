@@ -670,3 +670,9 @@ msgstr "On"
 
 msgid "オフ"
 msgstr "Off"
+
+msgid "移動  指を滑らせた方へ（画面のどこでも）      攻撃  自動      ポーズ  右上の ‖"
+msgstr "Move  Slide a finger (anywhere)      Attack  Auto      Pause  ‖ top right"
+
+msgid "指を滑らせた方へ移動    武器は自動で攻撃    右上の ‖ でポーズ"
+msgstr "Slide a finger to move    Weapons fire on their own    ‖ top right to pause"

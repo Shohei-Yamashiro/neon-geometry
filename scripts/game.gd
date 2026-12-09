@@ -24,6 +24,7 @@ const HudScene := preload("res://scenes/ui/hud.tscn")
 const LevelUpScene := preload("res://scenes/ui/level_up.tscn")
 const GameOverScene := preload("res://scenes/ui/game_over.tscn")
 const PauseScene := preload("res://scenes/ui/pause_menu.tscn")
+const TouchControls := preload("res://scripts/ui/touch_controls.gd")
 const TitleScene := preload("res://scenes/ui/title_menu.tscn")
 const LibraryScene := preload("res://scenes/ui/library.tscn")
 const Library := preload("res://scripts/ui/library.gd")
@@ -94,6 +95,7 @@ var pause_layer: PauseMenu
 var title_layer: TitleMenu
 var library_layer: Library
 var licenses_layer: LicensesScreen
+var touch_layer: CanvasLayer
 var title_deco: Node2D
 
 
@@ -561,7 +563,7 @@ func _build_world() -> void:
 	_add_weapon(Balance.STARTING_WEAPON)
 	camera = CameraRig.new()
 	add_child(camera)
-	camera.global_position = player.global_position
+	camera.global_position = player.global_position + CameraRig.HUD_SHIFT
 	camera.make_current()
 	background.camera = camera
 	title_deco = TitleDecoScript.new()
@@ -642,6 +644,9 @@ func _build_ui() -> void:
 	licenses_layer = LicensesScene.instantiate()
 	licenses_layer.closed.connect(_on_overlay_closed)
 	add_child(licenses_layer)
+	if TouchControls.wanted():
+		touch_layer = TouchControls.new()
+		add_child(touch_layer)
 
 
 func _open_licenses() -> void:

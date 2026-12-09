@@ -15,6 +15,8 @@ const AudioScript := preload("res://scripts/audio.gd")
 const Synth := preload("res://tools/audio/synth.gd")
 const FxScript := preload("res://scripts/fx.gd")
 const Shapes := preload("res://scripts/shapes.gd")
+const TouchSteer := preload("res://scripts/touch_steer.gd")
+const PlayerScript := preload("res://scripts/player.gd")
 
 var _current := ""
 var _failures: Array[String] = []
@@ -1575,3 +1577,44 @@ func test_enemy_body_redraws_only_when_its_look_changes() -> void:
 	enemy._physics_process(0.016)
 	check(not enemy._flames.visible, "flames should hide once the burn ends")
 	game.free()
+
+
+# --- Touch controls (T-20261209-003: slide a finger from wherever it lands) ---
+func test_touch_steer() -> void:
+	var steer := TouchSteer.new()
+	check(steer.direction() == Vector2.ZERO, "no finger, no movement")
+	check(steer.press(0, Vector2(20, 700)), "a finger anywhere steers (left hand)")
+	steer.release(0)
+	check(steer.press(1, Vector2(1200, 600)), "a finger anywhere steers (right hand)")
+	check(steer.direction() == Vector2.ZERO, "landing alone does not move the ship")
+	check(not steer.press(2, Vector2(100, 100)), "a second finger does not take over")
+	steer.drag(1, Vector2(1200 - TouchSteer.RADIUS, 600))
+	check(steer.direction().is_equal_approx(Vector2.LEFT), "sliding left moves left, wherever the finger is")
+	steer.drag(2, Vector2(100, 100))
+	check(steer.direction().is_equal_approx(Vector2.LEFT), "the second finger's drag is ignored")
+	steer.drag(1, Vector2(1200 - TouchSteer.RADIUS * 4.0, 600))
+	check(steer.base.is_equal_approx(Vector2(1200 - TouchSteer.RADIUS * 3.0, 600)), "the centre follows a long slide")
+	steer.drag(1, steer.base + Vector2(0, -TouchSteer.RADIUS * 0.5))
+	var half := steer.direction()
+	check(half.y < 0.0 and half.length() > 0.3 and half.length() < 0.7, "a short slide moves slowly")
+	steer.release(1)
+	check(not steer.is_active() and steer.direction() == Vector2.ZERO, "lifting the finger stops")
+
+
+func test_player_keys_win_over_touch() -> void:
+	var player: Node2D = PlayerScript.new()
+	player.touch_dir = Vector2(3, 0)
+	check(player._input_dir().is_equal_approx(Vector2.RIGHT), "touch strength is capped at 1")
+	player.touch_dir = Vector2(0.4, 0)
+	check(player._input_dir().is_equal_approx(Vector2(0.4, 0)), "a light touch moves slowly")
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_UP
+	key.pressed = true
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	check(player._input_dir().is_equal_approx(Vector2.UP), "a held key wins over touch")
+	key.pressed = false
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	check(player._input_dir().is_equal_approx(Vector2(0.4, 0)), "touch steers again once the key is up")
+	player.free()

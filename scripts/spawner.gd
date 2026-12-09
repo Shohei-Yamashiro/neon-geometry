@@ -61,8 +61,12 @@ func spawn_pack() -> void:
 # A full ring just outside the screen so enemies close in from every direction.
 func spawn_ring() -> void:
 	var count := Balance.ring_count(game.elapsed)
-	var center: Vector2 = game.camera.get_screen_center_position()
-	var radius: float = game.get_viewport_rect().size.length() * 0.5 + 50.0
+	var center: Vector2 = game.camera.spawn_center()
+	# Measured to the farthest screen corner, so the ring stays off screen when the view sits off-centre (HUD_SHIFT).
+	var view: Rect2 = game.camera.view_rect()
+	var corner := maxf(center.distance_to(view.position), center.distance_to(Vector2(view.end.x, view.position.y)))
+	corner = maxf(corner, maxf(center.distance_to(view.end), center.distance_to(Vector2(view.position.x, view.end.y))))
+	var radius: float = corner + 50.0
 	var offset := randf() * TAU
 	for i in count:
 		var angle := offset + TAU * float(i) / float(count)
@@ -118,7 +122,7 @@ func sparse_edge_position(counts: Array[int]) -> Vector2:
 
 
 func edge_spawn_position() -> Vector2:
-	var view: Rect2 = game.camera.view_rect()
+	var view: Rect2 = game.camera.spawn_rect()
 	match randi() % 4:
 		0:
 			return Vector2(randf_range(view.position.x, view.end.x), view.position.y - EDGE_MARGIN)
@@ -133,13 +137,13 @@ func edge_spawn_position() -> Vector2:
 func edge_position_toward(dir: Vector2, spread := 0.9) -> Vector2:
 	if dir.length_squared() < 1.0:
 		return edge_spawn_position()
-	var center: Vector2 = game.camera.view_rect().get_center()
+	var center: Vector2 = game.camera.spawn_center()
 	return edge_from(center, dir.normalized().rotated(randf_range(-spread, spread)))
 
 
 # Where a ray from a point inside the view leaves the screen, just past the margin.
 func edge_from(origin: Vector2, ray: Vector2) -> Vector2:
-	var view: Rect2 = game.camera.view_rect().grow(EDGE_MARGIN)
+	var view: Rect2 = game.camera.spawn_rect().grow(EDGE_MARGIN)
 	var t := INF
 	if absf(ray.x) > 0.001:
 		t = minf(t, ((view.end.x if ray.x > 0.0 else view.position.x) - origin.x) / ray.x)

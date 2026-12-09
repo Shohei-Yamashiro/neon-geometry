@@ -15,6 +15,8 @@ const AudioScript := preload("res://scripts/audio.gd")
 const Synth := preload("res://tools/audio/synth.gd")
 const FxScript := preload("res://scripts/fx.gd")
 const Shapes := preload("res://scripts/shapes.gd")
+const TouchStick := preload("res://scripts/touch_stick.gd")
+const PlayerScript := preload("res://scripts/player.gd")
 
 var _current := ""
 var _failures: Array[String] = []
@@ -1575,3 +1577,53 @@ func test_enemy_body_redraws_only_when_its_look_changes() -> void:
 	enemy._physics_process(0.016)
 	check(not enemy._flames.visible, "flames should hide once the burn ends")
 	game.free()
+
+
+# --- Touch controls (prototype, T-20261209-003) ---
+func test_touch_stick_floating() -> void:
+	var stick := TouchStick.new(TouchStick.Mode.FLOATING)
+	check(not stick.press(0, Vector2(900, 400)), "floating stick ignores the right half")
+	check(stick.press(1, Vector2(300, 400)), "floating stick starts where the finger lands")
+	check(stick.direction(Vector2.ZERO) == Vector2.ZERO, "no direction before the finger moves")
+	stick.drag(1, Vector2(300 + TouchStick.RADIUS, 400))
+	check(stick.direction(Vector2.ZERO).is_equal_approx(Vector2.RIGHT), "full push gives full strength")
+	stick.drag(1, Vector2(300 + TouchStick.RADIUS * 3.0, 400))
+	check(stick.base.is_equal_approx(Vector2(300 + TouchStick.RADIUS * 2.0, 400)), "the base follows a long drag")
+	stick.drag(1, stick.base + Vector2(0, -TouchStick.RADIUS * 0.5))
+	var half := stick.direction(Vector2.ZERO)
+	check(half.y < 0.0 and half.length() > 0.3 and half.length() < 0.7, "a half push gives about half strength")
+	stick.drag(2, Vector2(0, 0))
+	check(stick.direction(Vector2.ZERO).is_equal_approx(half), "another finger does not move the stick")
+	stick.release(1)
+	check(not stick.is_active() and stick.direction(Vector2.ZERO) == Vector2.ZERO, "lifting the finger stops")
+
+
+func test_touch_stick_fixed() -> void:
+	var stick := TouchStick.new(TouchStick.Mode.FIXED)
+	check(not stick.press(0, Vector2(640, 360)), "fixed stick must be grabbed near its base")
+	check(stick.press(0, TouchStick.FIXED_CENTER + Vector2(40, 0)), "fixed stick grabbed near its base")
+	check(stick.base == TouchStick.FIXED_CENTER, "fixed base does not move to the finger")
+	stick.drag(0, TouchStick.FIXED_CENTER + Vector2(0, TouchStick.RADIUS * 4.0))
+	check(stick.base == TouchStick.FIXED_CENTER, "fixed base stays on a long drag")
+	check(stick.direction(Vector2.ZERO).is_equal_approx(Vector2.DOWN), "fixed stick points at the finger")
+
+
+func test_touch_stick_follow() -> void:
+	var stick := TouchStick.new(TouchStick.Mode.FOLLOW)
+	var ship := Vector2(640, 360)
+	check(stick.press(0, ship + Vector2(0, 300)), "follow mode takes a touch anywhere")
+	check(stick.direction(ship).is_equal_approx(Vector2.DOWN), "far finger gives full speed toward it")
+	stick.drag(0, ship + Vector2(TouchStick.FOLLOW_STOP * 0.5, 0))
+	check(stick.direction(ship) == Vector2.ZERO, "the ship stops on the finger")
+	stick.drag(0, ship + Vector2(-(TouchStick.FOLLOW_STOP + TouchStick.FOLLOW_FULL) * 0.5, 0))
+	var slow := stick.direction(ship)
+	check(slow.x < 0.0 and slow.length() < 1.0, "slows down near the finger")
+
+
+func test_player_keys_win_over_touch() -> void:
+	var player: Node2D = PlayerScript.new()
+	player.touch_dir = Vector2(3, 0)
+	check(player._input_dir().is_equal_approx(Vector2.RIGHT), "touch strength is capped at 1")
+	player.touch_dir = Vector2(0.4, 0)
+	check(player._input_dir().is_equal_approx(Vector2(0.4, 0)), "a light touch moves slowly")
+	player.free()

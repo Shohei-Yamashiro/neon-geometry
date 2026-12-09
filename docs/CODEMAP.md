@@ -26,7 +26,8 @@
 | `scripts/soft_draw.gd` | 帯・光線を端の辺が見えない形で描く部品（`beam`・`glow`）。演出で矩形を使うときはこれを通す（突進の予告線は例外） |
 | `scripts/shapes.gd` | 形の変わらない図形（敵・自機・ジェム・HUD 以外の輪郭や塗り）を一度だけメッシュにして使い回す部品。`draw_polyline`・`draw_colored_polygon`・`draw_circle`・`draw_arc` は描き直すたびに GPU へ頂点を送り直して重いので、毎フレーム描き直すものはこれを通す（色は `draw_mesh` の modulate、位置と回転は transform。ずらして描くときは `Shapes.reach` で描く範囲を伝える。線の太さを保ったまま大きさが変わる形には使えない） |
 | `scripts/spawner.gd` | 敵の出現（画面端の群れ・包囲リング）と、離れすぎた敵の呼び戻し |
-| `scripts/player.gd` | 自機（移動・HP・再生） |
+| `scripts/player.gd` | 自機（移動・HP・再生）。移動はキー優先、押していないときはタッチの `touch_dir` |
+| `scripts/touch_stick.gd` | タッチの移動の決まり（ノードなし）：A 指を置いた所に出るスティック・B 左下に固定・C 指の方へ進む（試作、T-20261209-003） |
 | `scripts/enemy.gd`・`enemy_shot.gd` | 敵（追跡・突進・砲台）と敵弾（周回シールドで反射） |
 | `scripts/gem.gd`・`heal_pickup.gd` | 経験値（段階表示と合体）・回復アイテム |
 | `scripts/bullet.gd` | 自機の弾 |
@@ -41,6 +42,7 @@
 | `scripts/language.gd` | 表示言語（OS 判定・保存・切り替え） |
 | `scripts/sound_settings.gd` | BGM・効果音のオン／オフ（バスのミュートと保存） |
 | `translations/en.po` | 英語の翻訳（日本語の文言が msgid） |
+| `scripts/ui/touch_controls.gd` | タッチの端末だけに出す層：スティックの描画、ポーズのボタン（HUD 右上）、タイトルとポーズでの操作の切り替え（試作中だけ。`user://settings.cfg` の `touch/mode`） |
 | `scripts/ui/` | UI 画面ごとのスクリプト（シーンと同名。`status_panel.gd` は HUD 左上、`ui_text.gd` は共通の文字列処理、`settings_buttons.gd` はタイトルとポーズの「言語・BGM・効果音」のボタン） |
 | `assets/fonts/` | M PLUS 1・Noto Sans Symbols 2（OFL） |
 | `assets/audio/` | 生成した効果音と BGM（`tools/audio/generate_audio.gd` の出力） |

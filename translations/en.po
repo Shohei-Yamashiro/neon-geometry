@@ -670,3 +670,15 @@ msgstr "On"
 
 msgid "オフ"
 msgstr "Off"
+
+msgid "スマホ操作の試作（選んでください）"
+msgstr "Touch control prototypes (pick one)"
+
+msgid "A：指を置いた所に出る"
+msgstr "A: Stick where you touch"
+
+msgid "B：左下に固定"
+msgstr "B: Fixed stick, lower left"
+
+msgid "C：指の方へ進む"
+msgstr "C: Move toward your finger"

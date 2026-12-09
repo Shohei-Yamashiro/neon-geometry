@@ -29,6 +29,8 @@ var magnet_radius := Balance.BASE_MAGNET
 var alive := true
 var facing := Vector2.RIGHT
 var velocity := Vector2.ZERO
+## Set every frame by the touch controls; strength 0..1. Keys win when both are used.
+var touch_dir := Vector2.ZERO
 
 var _hurt_cd := 0.0
 var _regen_carry := 0.0
@@ -107,6 +109,8 @@ func _input_dir() -> Vector2:
 		dir.y -= 1.0
 	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
 		dir.y += 1.0
+	if dir == Vector2.ZERO:
+		return touch_dir.limit_length(1.0)
 	return dir.normalized()
 
 

@@ -124,6 +124,13 @@ func _physics_process(delta: float) -> void:
 	camera.update_shake(delta)
 	if phase != Phase.PLAYING:
 		return
+	# The round clock and the spawns tick with the enemies and weapons, so a long frame can never run the
+	# time down (or pile up spawns) while the fight itself stands still.
+	elapsed = minf(elapsed + delta, Balance.TIME_LIMIT)
+	if elapsed >= Balance.TIME_LIMIT:
+		_finish(true)
+		return
+	spawner.update(delta)
 	camera.follow(player, player.velocity, float(player.move_speed), delta)
 	_separate_enemies()
 	spawner.leash_enemies()
@@ -233,16 +240,9 @@ func _quit() -> void:
 	get_tree().quit()
 
 
-func _process(delta: float) -> void:
-	if phase == Phase.PLAYING:
-		elapsed = minf(elapsed + delta, Balance.TIME_LIMIT)
-		if elapsed >= Balance.TIME_LIMIT:
-			_finish(true)
-			_update_hud()
-			return
-		spawner.update(delta)
-		if pending_levels > 0:
-			_open_level_up()
+func _process(_delta: float) -> void:
+	if phase == Phase.PLAYING and pending_levels > 0:
+		_open_level_up()
 	_update_hud()
 
 

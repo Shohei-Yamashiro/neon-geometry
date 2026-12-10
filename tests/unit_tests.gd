@@ -2037,6 +2037,7 @@ func test_pause_freezes_the_world_and_resume_restores_it() -> void:
 	check(game.phase == game.Phase.PAUSED and game.world.process_mode == Node.PROCESS_MODE_DISABLED and game.pause_layer.visible,
 		"pausing freezes the world and shows the menu")
 	var elapsed: float = game.elapsed
+	game._physics_process(1.0)
 	game._process(1.0)
 	check(game.elapsed == elapsed, "the clock stops while paused")
 	game._pause()
@@ -2113,7 +2114,7 @@ func test_time_up_clears_the_field_and_scores_the_bonuses() -> void:
 	game.pending_levels = 1
 	game.player.hp = 60
 	game.elapsed = Balance.TIME_LIMIT - 0.001
-	game._process(0.01)
+	game._physics_process(0.01)
 	check(game.phase == game.Phase.GAME_OVER and game.cleared, "reaching the time limit clears the run")
 	check(game.score == 1000 + Balance.CLEAR_BONUS + 60 * Balance.HP_BONUS_PER_POINT, "the clear and remaining-HP bonuses are added, got %d" % game.score)
 	check(enemy.is_queued_for_deletion() and shot.is_queued_for_deletion(), "the field is wiped on a clear")
@@ -2214,4 +2215,45 @@ func test_enemy_shot_hurts_the_player_once_and_is_spent() -> void:
 	late._age = Balance.SHOT_LIFETIME
 	late._physics_process(DT)
 	check(late.is_queued_for_deletion(), "a shot that never lands expires")
+	game.free()
+
+
+func test_round_clock_and_spawns_tick_with_the_simulation() -> void:
+	var game = _new_game()
+	game.elapsed = 10.0
+	game.spawner.trickle_cd = 0.05
+	game.spawner.ring_cd = 100.0
+	game._process(5.0)
+	check(game.elapsed == 10.0 and game._enemy_count() == 0, "a rendered frame, however long, does not move the clock or spawn")
+	game._physics_process(DT)
+	check(is_equal_approx(game.elapsed, 10.0 + DT), "each simulation tick moves the clock by its own step")
+	for i in 5:
+		game._physics_process(DT)
+	check(game._enemy_count() > 0 and game.spawner.trickle_cd > 0.0, "spawns come due on simulation ticks")
+	game.free()
+
+
+func test_stun_holds_a_wind_up_until_it_ends() -> void:
+	var game = _new_game()
+	var battery = _spawn(game, "battery", Vector2(300, 0))
+	battery._action_cd = 0.0
+	battery._physics_process(DT)
+	battery.apply_stun(Balance.STRIKE_STUN)
+	for i in int(Balance.STRIKE_STUN / DT) - 1:
+		battery._physics_process(DT)
+	check(battery._state == battery.State.WINDUP and game.get_tree().get_nodes_in_group("enemy_shots").is_empty(),
+		"a stunned shooter does not finish its wind-up")
+	for i in int(Balance.SHOT_WINDUP / DT) + 4:
+		battery._physics_process(DT)
+	check(game.get_tree().get_nodes_in_group("enemy_shots").size() == 3, "once the stun ends the wind-up picks up and the shots go out")
+	var dasher = _spawn(game, "dasher", Vector2(0, 200))
+	dasher._action_cd = 0.0
+	dasher._physics_process(DT)
+	dasher.apply_stun(2.0)
+	for i in 60:
+		dasher._physics_process(DT)
+	check(dasher._state == dasher.State.WINDUP, "a stunned dasher stays in its wind-up")
+	for i in int(1.0 / DT) + int(Balance.DASH_WINDUP / DT) + 4:
+		dasher._physics_process(DT)
+	check(dasher._state != dasher.State.WINDUP, "and charges once the stun and the rest of the wind-up have passed")
 	game.free()

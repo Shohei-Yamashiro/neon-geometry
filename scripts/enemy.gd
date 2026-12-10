@@ -111,7 +111,7 @@ func apply_slow(factor: float, duration: float) -> void:
 	_slow_time = maxf(_slow_time, duration)
 
 
-# Holds the enemy in place: it neither moves nor turns until the stun runs out.
+# Holds the enemy in place: it neither moves, turns nor winds up an attack until the stun runs out.
 func apply_stun(duration: float) -> void:
 	_stun_time = maxf(_stun_time, duration)
 
@@ -184,7 +184,9 @@ func _physics_process(delta: float) -> void:
 	if not alive or _player == null:
 		return
 	var to_player := _player.global_position - global_position
-	_state_time += delta
+	# A stun also holds a wind-up where it is: the charge or shot picks up again once the stun runs out.
+	if _stun_time <= 0.0:
+		_state_time += delta
 	_action_cd -= delta * pace
 	match behavior:
 		"dash":

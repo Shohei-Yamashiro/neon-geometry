@@ -48,9 +48,30 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
+# git writes UTF-8. Windows PowerShell 5.1 decodes native output with the console code page
+# (cp932 on a Japanese PC), which garbles Japanese commit subjects on screen and in play-sync.log.
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+
+# Runs git. On failure the exception carries the exit code and git's stderr, so run.ps1 can
+# record why in .git\play-sync.log (a failed fetch used to leave only "git fetch ... failed").
 function Invoke-Git {
-	& git @args
-	if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed" }
+	$ErrorActionPreference = 'Continue'  # stderr from a native command must not throw by itself in 5.1
+	$output = & git @args 2>&1
+	$code = $LASTEXITCODE
+	$errLines = @()
+	foreach ($line in $output) {
+		if ($line -is [System.Management.Automation.ErrorRecord]) {
+			$errLines += $line.ToString()
+		} else {
+			Write-Host $line
+		}
+	}
+	if ($code -ne 0) {
+		$message = "git $($args -join ' ') failed (exit $code)"
+		if ($errLines.Count -gt 0) { $message += "`n" + ($errLines -join "`n") }
+		throw $message
+	}
+	$errLines | ForEach-Object { Write-Host $_ }
 }
 
 function Test-OriginBranch([string]$Name) {

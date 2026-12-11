@@ -30,6 +30,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 
+# Read git's UTF-8 output as UTF-8 (Windows PowerShell 5.1 uses the console code page otherwise,
+# which garbles Japanese commit subjects on screen and in play-sync.log).
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
+
 function Resolve-Godot {
     if ($Godot) {
         if (-not (Test-Path $Godot -PathType Leaf)) {
@@ -84,7 +88,7 @@ try {
             if (-not [IO.Path]::IsPathRooted($syncLog)) { $syncLog = Join-Path $Root $syncLog }
             $result = if ($synced) { 'OK' } else { 'FAILED' }
             $entry = @("[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')] sync $result, HEAD $(git -C $Root log -1 --format='%h %s' 2>$null)")
-            if (-not $synced) { $entry += "    $syncError" }
+            if (-not $synced) { $entry += @($syncError -split "\r?\n" | ForEach-Object { "    $_" }) }
             Add-Content -Path $syncLog -Value $entry -Encoding UTF8 -ErrorAction SilentlyContinue
         }
         if (-not $synced) {

@@ -1,14 +1,14 @@
 # AGENTS.md
 
-このゲーム（NEON GEOMETRY、ハブでの slug：`neon-geometry`、リポジトリ：`Shohei-Yamashiro/neon-geometry`、旧名 TestGame）は統合AI開発環境で開発しています。Claude Code・Grok Build（旧 Cursor）などの AI は、作業の前に次を読んでください。
+このゲーム（NEON GEOMETRY、ハブでの slug：`neon-geometry`、リポジトリ：`Shohei-Yamashiro/neon-geometry`、旧名 TestGame）は統合AI開発環境で開発しています。Claude Code・Grok Build（旧 Cursor）などの AI は、作業の前に次を読んでください。ハブは GitHub の `Shohei-Yamashiro/ai-hub`（PC では `C:\ai-hub`、クラウドのスレッドでは clone 済みのフォルダ）です。
 
-1. ハブの共通ルール：`C:\ai-hub\AGENTS.md`（GitHub：`Shohei-Yamashiro/ai-hub`）
-2. Godot 開発ルール：`C:\ai-hub\rules\godot.md`
-3. このゲームの基本情報：`C:\ai-hub\games\neon-geometry\profile.md`
-4. 担当タスク：`C:\ai-hub\ops\tasks\` の該当ファイル
+1. ハブの共通ルール：`AGENTS.md`
+2. Godot 開発ルール：`rules/godot.md`
+3. このゲームの基本情報：`games/neon-geometry/profile.md`
+4. 担当タスク：`ops/tasks/` の該当ファイル
 
 タスクの状態と記録はハブ側に書きます。このリポジトリには、ゲームのコード・素材・テスト・ツール・配布文書だけを置きます。
-Grok Build（旧 Cursor）固有のルールは `.cursor/rules/` にあります（そちらも有効です。食い違ったらハブのルールに従います）。
+ルールはこのファイルにまとめます。`.cursor/rules/` に残すのは期日つきの知らせ（`reminders.mdc`）だけです（Claude は読まないため。2026-12-11）。
 
 ## コードの地図
 - 作業の前に `docs/CODEMAP.md` を読み、触る場所の当たりを付けてから必要なファイルだけ開く
@@ -18,6 +18,9 @@ Grok Build（旧 Cursor）固有のルールは `.cursor/rules/` にあります
 - Godot 4.7.2、GDScript のみ。体験版はなし（無料配布）。画面の文言は日本語（原文）と英語（`translations/en.po`）。文言を足したら英語も足す（`tests/localization_tests.gd` が抜けを見つける）
 - コメントと識別子は英語。ユーザーへの返答は日本語
 - テスト：`tests/run_tests.ps1` が正（CI も同じ）。ハブの形の入口 `bash tests/run_tests.sh <Godot>` もこれを呼ぶ（PowerShell 7 が要る）。ヘッドレスは `--fixed-fps 60`
+  - `-UpdateBaseline`（ボットの基準値 `tests/bot_baseline.txt` の更新）は、バランスを意図して変えたときだけ使う。`-Quick` はボットを省く（小さな修正の確認用）。`-Perf` はほかのテストやボットと並列にしない
+  - ロジックを足す・変えるときは、`tests/unit_tests.gd` に `test_` で始まる関数で回帰テストを足す。ウィンドウで撮る `tests/visual/*.gd` は見た目を変えたときだけ実行する（CI では実行しない）
+  - 自分が起動したテストのプロセスとその子プロセス以外の Godot は終了させない（オーナーがエディタを開いていることがある）
 - 書き出し〜zip：`tools/export/export_windows.ps1`。`build\` に加えて `dist\releases\<版>\` に zip と案内 PDF を置き、SHA256 を表示する。版は `project.godot` の `config/version`
 - GitHub Releases：タグ `v*` の push で `.github/workflows/release.yml` が zip と PDF を公開する。タグの push はオーナーの明示の指示を受けてから
 - itch.io へのアップロード：`tools/push-itch.ps1`、自動実行は GitHub Actions の `Release to itch.io`（`.github/workflows/itch.yml`、手動実行）。ページは1つで、公開まで Draft。ページの公開はハブの承認ファイルが approved になってからオーナーが行う

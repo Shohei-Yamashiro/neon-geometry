@@ -24,19 +24,19 @@ const BOSS_PART_SCORE := 500
 const BOSS_POD_COUNT := 4
 const BOSS_POD_HP := 1200
 const BOSS_CORE_HP := 4500
-const BOSS_POD_RADIUS := 20.0
-const BOSS_CORE_RADIUS := 36.0
+const BOSS_POD_RADIUS := 32.0
+const BOSS_CORE_RADIUS := 60.0
 # Distance from the core's centre to each pod's, and how fast the ring of pods turns (rad/s).
-const BOSS_POD_ORBIT := 66.0
+const BOSS_POD_ORBIT := 104.0
 const BOSS_POD_SPIN := 0.45
 const BOSS_ENTER_TIME := 2.0
 const BOSS_TRANSFORM_TIME := 1.4
 const BOSS_SPEED := 60.0
 const BOSS_CORE_SPEED := 70.0
 # The boss hangs about this far from the player, drifting sideways; past BOSS_CATCH_UP it hurries back.
-const BOSS_KEEP_DISTANCE := 190.0
+const BOSS_KEEP_DISTANCE := 250.0
 const BOSS_DRIFT := 35.0
-const BOSS_CATCH_UP := 650.0
+const BOSS_CATCH_UP := 750.0
 const BOSS_CONTACT_DAMAGE := 16
 const BOSS_POD_CONTACT_DAMAGE := 10
 const BOSS_SHOT_DAMAGE := 8
@@ -595,6 +595,10 @@ static func heal_drop_mult(hp: int, max_hp: int) -> float:
 # Pressure also decides which kinds join and how tough each one is (HP, speed, contact damage), so a weak build
 # meets a milder horde and a strong one a fiercer crowd. For a typical run pressure tracks the clock.
 const SPAWN_TIME_SHARE := 0.45
+# How many come (packs and rings) uses a higher clock floor than which kinds and how tough: a weak build was
+# undone by chargers, shooters and tougher bodies, not by numbers, and a thin early horde had the player
+# hunting for enemies (owner, 2026-12-12).
+const DENSITY_TIME_SHARE := 0.6
 const SCORE_PER_SPAWN_SECOND := 750.0
 const SCORE_SPAWN_MAX := 130.0
 # While the boss is out the edge packs keep coming at this share of their rate, and rings stop.
@@ -604,6 +608,11 @@ const BOSS_ENEMY_CAP := 90
 
 static func spawn_pressure(t: float, score: int) -> float:
 	return t * SPAWN_TIME_SHARE + minf(SCORE_SPAWN_MAX, float(score) / SCORE_PER_SPAWN_SECOND)
+
+
+# The pressure that sets how many enemies come: the same score share on a higher clock floor.
+static func spawn_density(t: float, score: int) -> float:
+	return t * DENSITY_TIME_SHARE + minf(SCORE_SPAWN_MAX, float(score) / SCORE_PER_SPAWN_SECOND)
 
 
 static func trickle_interval(p: float) -> float:

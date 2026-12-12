@@ -24,7 +24,7 @@ func _init(owner_game) -> void:
 
 
 func update(delta: float) -> void:
-	var pressure := Balance.spawn_pressure(game.elapsed, game.score)
+	var pressure := Balance.spawn_density(game.elapsed, game.score)
 	if game.boss_active():
 		# A thinner stream keeps the fight lively without burying the boss; no rings close in.
 		trickle_cd -= delta
@@ -56,9 +56,10 @@ func spawn_enemy(kind: String, at: Vector2) -> void:
 
 
 # A small clump entering from one point on the screen edge, usually on the side with the fewest enemies.
+# `pressure` is the density (Balance.spawn_density); the kind and toughness use Balance.spawn_pressure.
 func spawn_pack(pressure: float) -> void:
 	var origin := sparse_edge_position(sector_counts()) if randf() < PACK_SPARSE else edge_spawn_position()
-	var kind := Balance.pick_enemy_kind(pressure)
+	var kind := Balance.pick_enemy_kind(Balance.spawn_pressure(game.elapsed, game.score))
 	var count := Balance.trickle_pack(pressure)
 	if Balance.ENEMY_KINDS[kind].has("behavior"):
 		count = mini(count, BEHAVIOR_PACK_MAX)
@@ -79,7 +80,7 @@ func spawn_ring(pressure: float) -> void:
 	for i in count:
 		var angle := offset + TAU * float(i) / float(count)
 		var jitter := Vector2(randf_range(-20, 20), randf_range(-20, 20))
-		spawn_enemy(Balance.pick_enemy_kind(pressure, false), center + Vector2.from_angle(angle) * radius + jitter)
+		spawn_enemy(Balance.pick_enemy_kind(Balance.spawn_pressure(game.elapsed, game.score), false), center + Vector2.from_angle(angle) * radius + jitter)
 
 
 # Stragglers reappear on the thinnest edge, so outrunning the horde only closes the gap it left.

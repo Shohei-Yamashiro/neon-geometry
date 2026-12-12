@@ -2485,3 +2485,8 @@ func test_boss_fight_keeps_a_thin_stream_of_enemies() -> void:
 	check(count > 0, "small packs keep coming during the boss fight")
 	check(game._enemy_count() <= Balance.BOSS_ENEMY_CAP, "the boss fight caps the horde at BOSS_ENEMY_CAP, got %d" % game._enemy_count())
 	game.free()
+
+
+func test_spawn_density_floor_sits_above_toughness_floor() -> void:
+	check(Balance.spawn_density(120.0, 0) > Balance.spawn_pressure(120.0, 0), "numbers keep a higher clock floor than kinds and toughness")
+	check(is_equal_approx(Balance.spawn_density(0.0, 30000) - Balance.spawn_pressure(0.0, 30000), 0.0), "both share the same score part")

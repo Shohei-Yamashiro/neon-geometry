@@ -18,7 +18,7 @@ func _ready() -> void:
 
 # rank is the 0-based ranking slot of this run, or -1 when it did not rank in.
 func show_result(survived: bool, score: int, rank: int, best: int, lines: Array[String]) -> void:
-	_title.text = tr("タイムアップ！") if survived else tr("ゲームオーバー")
+	_title.text = tr("ボス撃破！") if survived else tr("ゲームオーバー")
 	_title.add_theme_color_override("font_color", Palette.GEM if survived else Palette.HURT)
 	_stats.text = "\n".join(lines)
 	_score.text = "%d" % score

@@ -2,7 +2,6 @@ extends Node2D
 
 const Palette := preload("res://scripts/palette.gd")
 const Balance := preload("res://scripts/balance.gd")
-const EnemyScript := preload("res://scripts/enemy.gd")
 const Audio := preload("res://scripts/audio.gd")
 
 const LIFETIME := 3.0
@@ -14,7 +13,8 @@ var damage := 12
 var pierce := 1
 var explosive := false
 var blast_radius := Balance.MISSILE_BLAST_RADIUS
-var target: EnemyScript
+# An enemy or a boss part: untyped, since both answer the same calls.
+var target
 
 var _age := 0.0
 var _hit: Array[Node] = []
@@ -39,7 +39,7 @@ func _physics_process(delta: float) -> void:
 	if target != null:
 		# Loose steering right after launch, tightening up so the path bends in a wide arc.
 		var turn_rate := lerpf(Balance.MISSILE_TURN_START, Balance.MISSILE_TURN, clampf(_age / 0.6, 0.0, 1.0))
-		var want := (target.global_position - global_position).normalized()
+		var want: Vector2 = (target.global_position - global_position).normalized()
 		direction = direction.rotated(clampf(direction.angle_to(want), -turn_rate * delta, turn_rate * delta))
 	var speed := Balance.MISSILE_SPEED * clampf(0.5 + _age * 2.0, 0.5, 1.0)
 	global_position += direction * speed * delta
@@ -65,7 +65,7 @@ func _physics_process(delta: float) -> void:
 			return
 
 
-func _random_target() -> EnemyScript:
+func _random_target() -> Node2D:
 	var candidates: Array = []
 	var range_sq := Balance.HOMING_RANGE * Balance.HOMING_RANGE
 	for node in get_tree().get_nodes_in_group("enemies"):

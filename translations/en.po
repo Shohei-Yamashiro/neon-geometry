@@ -83,8 +83,8 @@ msgid "・"
 msgstr " · "
 
 # Result
-msgid "タイムアップ！"
-msgstr "Time Up!"
+msgid "ボス撃破！"
+msgstr "BOSS DEFEATED!"
 
 msgid "ゲームオーバー"
 msgstr "Game Over"
@@ -104,8 +104,17 @@ msgstr "Upgrade bonus  %d"
 msgid "回復ボーナス  %d"
 msgstr "Heal bonus  %d"
 
-msgid "クリア  %d    残りHP  %d"
-msgstr "Clear  %d    HP left  %d"
+msgid "クリア  %d    残りHP  %d    部位破壊  %d"
+msgstr "Clear  %d    HP left  %d    Parts  %d"
+
+msgid "ボス撃破  %d    タイム %s  %d"
+msgstr "Boss  %d    Time %s  %d"
+
+msgid "ボス戦 %s    部位破壊  %d"
+msgstr "Boss fight %s    Parts  %d"
+
+msgid "ボス戦"
+msgstr "Boss"
 
 msgid "生存 %s / %s"
 msgstr "Survived %s / %s"

@@ -51,10 +51,10 @@ func _process(_delta: float) -> bool:
 		_choose()
 	elif game.phase == game.Phase.PLAYING:
 		_steer()
-	if game.elapsed >= next_report:
+	if game.run_time() >= next_report:
 		_report()
 		next_report += 10.0
-	if game.phase == game.Phase.GAME_OVER or game.elapsed >= max_seconds:
+	if game.phase == game.Phase.GAME_OVER or game.run_time() >= max_seconds:
 		_final()
 		return true
 	return false
@@ -66,7 +66,30 @@ var heavy_frame_ms := 0.0
 var heavy_frames := 0
 
 
+var boss_log: Array[String] = []
+var boss_pods_seen := -1
+var boss_arrival_level := 0
+var boss_arrival_hp := 0
+var core_exposed_at := -1.0
+
+
+# Times (into the fight) when each pod broke and the core opened up.
+func _track_boss() -> void:
+	if game.boss == null or not is_instance_valid(game.boss):
+		return
+	var pods: int = game.boss.live_pods().size()
+	if boss_pods_seen < 0:
+		boss_arrival_level = game.level
+		boss_arrival_hp = game.player.hp
+	elif pods < boss_pods_seen:
+		boss_log.append("%.1f" % game.boss_time)
+	boss_pods_seen = pods
+	if core_exposed_at < 0.0 and game.boss.stage == game.boss.Stage.CORE:
+		core_exposed_at = game.boss_time
+
+
 func _track() -> void:
+	_track_boss()
 	var phys := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 	var proc := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 	peak_physics_ms = maxf(peak_physics_ms, phys)
@@ -79,7 +102,7 @@ func _track() -> void:
 	peak_enemies = maxi(peak_enemies, game._enemy_count())
 	var hp: int = game.player.hp
 	if hp < last_hp and first_hurt < 0.0:
-		first_hurt = game.elapsed
+		first_hurt = game.run_time()
 	last_hp = hp
 	if frame % 30 == 0 and game.phase == game.Phase.PLAYING:
 		var me: Vector2 = game.player.global_position
@@ -105,7 +128,7 @@ func _choose() -> void:
 			best = i
 	var chosen: String = picks[best]
 	var label := "%s%d" % [chosen.get_slice(":", 1), game.item_level(chosen) + 1]
-	level_log.append("%5.1fs L%d:%s" % [game.elapsed, game.level, label])
+	level_log.append("%5.1fs L%d:%s" % [game.run_time(), game.level, label])
 	game._on_choice_pressed(best)
 
 
@@ -156,7 +179,7 @@ func _steer() -> void:
 		elif best_gem != null:
 			dir += (best_gem.global_position - me).normalized() * 1.2
 		# Gentle orbit so the bot doesn't sit still in a calm moment.
-		dir += Vector2.from_angle(game.elapsed * 0.4) * 0.3
+		dir += Vector2.from_angle(game.run_time() * 0.4) * 0.3
 	_press(KEY_D, dir.x > 0.35)
 	_press(KEY_A, dir.x < -0.35)
 	_press(KEY_S, dir.y > 0.35)
@@ -199,15 +222,18 @@ func _stages() -> String:
 
 func _report() -> void:
 	print("t=%3ds hp=%3d lv=%2d kills=%4d enemies=%3d %s  kills/s=%.1f" % [
-		int(game.elapsed), game.player.hp, game.level, game.kills, game._enemy_count(), _stages(),
-		float(game.kills) / maxf(1.0, game.elapsed)])
+		int(game.run_time()), game.player.hp, game.level, game.kills, game._enemy_count(), _stages(),
+		float(game.kills) / maxf(1.0, game.run_time())])
 
 
 func _final() -> void:
 	var outcome := "CLEARED" if game.cleared else ("DIED" if game.phase == game.Phase.GAME_OVER else "RUNNING")
 	print("RESULT policy=%s %s at t=%.1fs score=%d (kill %d overflow %d) hp=%d level=%d kills=%d %s first_hurt=%.1fs hits=%d damage=%d heals=%d cover=%.2f" % [
-		policy, outcome, game.elapsed, game.score, game.kill_score, game.overflow_score, game.player.hp, game.level, game.kills, _stages(), first_hurt,
+		policy, outcome, game.run_time(), game.score, game.kill_score, game.overflow_score, game.player.hp, game.level, game.kills, _stages(), first_hurt,
 		hits, damage_taken, int(game.get("heals_picked") if game.get("heals_picked") != null else 0), cover_sum / maxf(1.0, cover_samples)])
 	print("PERF peak_enemies=%d avg_frame=%.2fms avg_frame_100plus=%.2fms peak_physics=%.2fms peak_process=%.2fms (scripts only, headless)" % [
 		peak_enemies, sum_frame_ms / maxf(1.0, frames_tracked), heavy_frame_ms / maxf(1.0, heavy_frames), peak_physics_ms, peak_process_ms])
 	print("LEVELS " + ", ".join(level_log))
+	if game.boss != null:
+		print("BOSS level_at_arrival=%d pods_broken_at=%s core_exposed_at=%s fight=%.1fs hp_at_arrival=%d" % [
+			boss_arrival_level, boss_log, "%.1f" % core_exposed_at if core_exposed_at >= 0.0 else "-", game.boss_time, boss_arrival_hp])

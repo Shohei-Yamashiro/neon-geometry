@@ -13,6 +13,7 @@ const Balance := preload("res://scripts/balance.gd")
 const ScoreStore := preload("res://scripts/score_store.gd")
 const Spawner := preload("res://scripts/spawner.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
+const BossScript := preload("res://scripts/boss.gd")
 const UiText := preload("res://scripts/ui/ui_text.gd")
 const UI_THEME := preload("res://scenes/ui/ui_theme.tres")
 const Hud := preload("res://scripts/ui/hud.gd")
@@ -87,6 +88,12 @@ var score := 0
 var kill_score := 0
 var overflow_score := 0
 var cleared := false
+# The boss arrives when the clock reaches TIME_LIMIT; boss_time counts the fight from its arrival.
+var boss: Node2D
+var boss_time := 0.0
+var boss_part_score := 0
+var boss_bonus := 0
+var boss_time_bonus := 0
 
 var hud_layer: Hud
 var upgrade_layer: LevelUp
@@ -126,10 +133,13 @@ func _physics_process(delta: float) -> void:
 		return
 	# The round clock and the spawns tick with the enemies and weapons, so a long frame can never run the
 	# time down (or pile up spawns) while the fight itself stands still.
+	# The clock stops at TIME_LIMIT, which also freezes how tough new enemies are during the boss fight.
 	elapsed = minf(elapsed + delta, Balance.TIME_LIMIT)
 	if elapsed >= Balance.TIME_LIMIT:
-		_finish(true)
-		return
+		if boss == null:
+			_spawn_boss()
+		else:
+			boss_time += delta
 	spawner.update(delta)
 	camera.follow(player, player.velocity, float(player.move_speed), delta)
 	_separate_enemies()
@@ -247,8 +257,9 @@ func _process(_delta: float) -> void:
 
 
 # Enemies whose grid cell overlaps the circle; built once per physics tick by _separate_enemies.
+# Boss parts are not in the grid (the core is wider than its cells allow for), so every one is always added.
 func query_enemies(at: Vector2, radius: float) -> Array:
-	var result: Array = []
+	var result: Array = get_tree().get_nodes_in_group("boss_parts") if boss != null else []
 	var x0 := floori((at.x - radius) / SEPARATION_CELL)
 	var x1 := floori((at.x + radius) / SEPARATION_CELL)
 	var y0 := floori((at.y - radius) / SEPARATION_CELL)
@@ -264,6 +275,9 @@ func query_enemies(at: Vector2, radius: float) -> Array:
 # Soft pairwise push using a uniform grid, so only nearby enemies are compared.
 func _separate_enemies() -> void:
 	var enemies := get_tree().get_nodes_in_group("enemies")
+	if boss != null:
+		# The boss keeps its own shape: its parts are neither pushed nor put in the grid.
+		enemies = enemies.filter(func(node): return not node.is_in_group("boss_parts"))
 	var count := enemies.size()
 	if count == 0:
 		enemy_grid = {}
@@ -336,7 +350,11 @@ func _on_enemy_died(at: Vector2, value: int, points: int) -> void:
 	gem.collected.connect(_on_gem_collected)
 	world.add_child(gem)
 	gem.global_position = at
-	if randf() < float(value) * Balance.HEAL_DROP_PER_XP:
+	var chance := float(value) * Balance.HEAL_DROP_PER_XP
+	# Low HP raises the chance, but only while few kits lie around, so help comes without a flood.
+	if get_tree().get_nodes_in_group("heals").size() < Balance.HEAL_LOW_HP_FIELD:
+		chance *= Balance.heal_drop_mult(int(player.hp), int(player.max_hp))
+	if randf() < chance:
 		drop_heal(at)
 
 
@@ -358,6 +376,48 @@ func _on_heal_collected(amount: int) -> void:
 		heal_score += Balance.HEAL_SCORE
 		return
 	player.heal(amount)
+
+
+# Time since the start, counting on through the boss fight (the round clock itself stops at TIME_LIMIT).
+func run_time() -> float:
+	return elapsed + boss_time
+
+
+func boss_active() -> bool:
+	return boss != null
+
+
+func _spawn_boss() -> void:
+	boss = BossScript.new()
+	boss.pod_broken.connect(_on_boss_pod_broken)
+	boss.defeated.connect(_on_boss_defeated)
+	world.add_child(boss)
+	# Enters from just past the top edge of the view, above the player.
+	var view: Rect2 = camera.view_rect()
+	boss.global_position = Vector2(player.global_position.x, view.position.y - Balance.BOSS_CORE_RADIUS - Balance.BOSS_POD_ORBIT)
+	camera.add_trauma(0.4)
+	fx.ring(player.global_position, Palette.hdr(BossScript.CORE_COLOR, 1.4), 420.0, 0.8)
+	audio.play("start")
+
+
+func _on_boss_pod_broken(at: Vector2) -> void:
+	score += Balance.BOSS_PART_SCORE
+	boss_part_score += Balance.BOSS_PART_SCORE
+	camera.add_trauma(0.35)
+	_drop_gem(at, Balance.BOSS_POD_XP)
+
+
+func _on_boss_defeated(at: Vector2) -> void:
+	_drop_gem(at, Balance.BOSS_CORE_XP)
+	_finish(true)
+
+
+func _drop_gem(at: Vector2, value: int) -> void:
+	var gem := GemScript.new()
+	gem.value = value
+	gem.collected.connect(_on_gem_collected)
+	world.add_child(gem)
+	gem.global_position = at
 
 
 func _on_player_hurt(_amount: int) -> void:
@@ -402,7 +462,9 @@ func _finish(survived: bool) -> void:
 	if survived:
 		clear_bonus = Balance.CLEAR_BONUS
 		hp_bonus = int(player.hp) * Balance.HP_BONUS_PER_POINT
-		score += clear_bonus + hp_bonus
+		boss_bonus = Balance.BOSS_BONUS
+		boss_time_bonus = int(maxf(0.0, Balance.BOSS_PAR_TIME - boss_time)) * Balance.BOSS_TIME_BONUS_PER_SEC
+		score += clear_bonus + hp_bonus + boss_bonus + boss_time_bonus
 		# Time-up wipes the field for a clean finish.
 		for node in get_tree().get_nodes_in_group("enemies"):
 			fx.shatter(node.global_position, Palette.hdr(node.color, 1.2), 1.0)
@@ -411,14 +473,21 @@ func _finish(survived: bool) -> void:
 			shot.queue_free()
 		fx.ring(player.global_position, Palette.hdr(Palette.PLAYER, 1.8), 600.0, 0.8)
 		camera.add_trauma(0.5)
-	var rank := scores.record(score, cleared, elapsed)
+	var rank := scores.record(score, cleared, run_time())
+	# At most four lines fit the result panel, so the bonuses share lines.
 	var lines: Array[String] = [tr("撃破 %d体  %d") % [kills, kill_score]]
+	var extras: Array[String] = []
 	if overflow_score > 0:
-		lines.append(tr("強化ボーナス  %d") % overflow_score)
+		extras.append(tr("強化ボーナス  %d") % overflow_score)
 	if heal_score > 0:
-		lines.append(tr("回復ボーナス  %d") % heal_score)
+		extras.append(tr("回復ボーナス  %d") % heal_score)
+	if not extras.is_empty():
+		lines.append("    ".join(extras))
 	if survived:
-		lines.append(tr("クリア  %d    残りHP  %d") % [clear_bonus, hp_bonus])
+		lines.append(tr("ボス撃破  %d    タイム %s  %d") % [boss_bonus, UiText.format_time(boss_time), boss_time_bonus])
+		lines.append(tr("クリア  %d    残りHP  %d    部位破壊  %d") % [clear_bonus, hp_bonus, boss_part_score])
+	elif boss != null:
+		lines.append(tr("ボス戦 %s    部位破壊  %d") % [UiText.format_time(boss_time), boss_part_score])
 	else:
 		lines.append(tr("生存 %s / %s") % [UiText.format_time(elapsed), UiText.format_time(Balance.TIME_LIMIT)])
 	game_over_layer.show_result(survived, score, rank, scores.best, lines)

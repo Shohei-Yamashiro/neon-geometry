@@ -3,7 +3,7 @@ NEON GEOMETRY
 
 (English follows the Japanese.)
 
-幾何学の敵を自動攻撃で倒しながら、3 分間生き残るゲームです。
+幾何学の敵を自動攻撃で倒しながら 3 分間生き残り、最後に現れるボスを倒すゲームです。
 遊び方は、ゲーム内のタイトル画面と「ライブラリ」に書いてあります。
 
 作者オリジナルのソースは MIT License です。フォントは SIL OFL 1.1、その他は THIRD-PARTY-NOTICES.txt に従います。
@@ -67,7 +67,7 @@ NEON GEOMETRY
 English
 ================================
 
-Survive for 3 minutes against swarms of geometric enemies while your weapons fire on their own.
+Survive for 3 minutes against swarms of geometric enemies while your weapons fire on their own, then defeat the boss that appears.
 How to play is on the title screen and in the in-game Library.
 
 The author's original source code is under the MIT License. The fonts are under the SIL OFL 1.1,

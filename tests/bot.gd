@@ -32,6 +32,9 @@ func _initialize() -> void:
 	if args.size() > 2:
 		max_seconds = float(args[2])
 	load("res://scripts/score_store.gd").persist = false
+	# Toughness preset for play-test comparisons (Balance.TOUGH_PRESETS); unset keeps the default.
+	if OS.get_environment("NEON_PRESET") != "":
+		load("res://scripts/balance.gd").tough_preset = int(OS.get_environment("NEON_PRESET"))
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 

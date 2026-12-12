@@ -602,22 +602,38 @@ static func heal_drop_mult(hp: int, max_hp: int) -> float:
 # A weak build kills slowly, scores little and so meets a thinner horde; a strong one draws a thicker crowd.
 # Pressure also decides which kinds join and how tough each one is (HP, speed, contact damage), so a weak build
 # meets a milder horde and a strong one a fiercer crowd. For a typical run pressure tracks the clock.
-const SPAWN_TIME_SHARE := 0.3
+# Toughness presets for play-testing the run (pause screen, keys 1-3): [clock share, score cap].
+# 0 leans toward the first prototype (harder), 2 toward the third (easier). Remove the switch before release.
+const TOUGH_PRESETS := [[0.45, 130.0], [0.38, 100.0], [0.3, 60.0]]
+const TOUGH_PRESET_NAMES := ["1版目寄り（きびしめ）", "中間", "3版目寄り（やさしめ）"]
+static var tough_preset := 1
 # How many come (packs and rings) uses a higher clock floor than which kinds and how tough: a weak build was
 # undone by chargers, shooters and tougher bodies, not by numbers, and a thin early horde had the player
 # hunting for enemies (owner, 2026-12-12).
 const DENSITY_TIME_SHARE := 0.6
 const SCORE_PER_SPAWN_SECOND := 750.0
 const SCORE_SPAWN_MAX := 130.0
-# Toughness takes a smaller score share than numbers, so a strong build meets more enemies, not walls of them.
-const SCORE_TOUGH_MAX := 60.0
+# Surges: at these times (s) enemies pour in for WAVE_TIME seconds, then the field calms down again,
+# so the run alternates between a squeeze and a rampage instead of one flat climb.
+const WAVES := [90.0, 180.0]
+const WAVE_TIME := 30.0
+const WAVE_TRICKLE := 0.55
+const WAVE_RING := 0.45
 # While the boss is out the edge packs keep coming at this share of their rate, and rings stop.
 const BOSS_TRICKLE_SHARE := 0.3
 const BOSS_ENEMY_CAP := 90
 
 
 static func spawn_pressure(t: float, score: int) -> float:
-	return t * SPAWN_TIME_SHARE + minf(SCORE_TOUGH_MAX, float(score) / SCORE_PER_SPAWN_SECOND)
+	var preset: Array = TOUGH_PRESETS[tough_preset]
+	return t * float(preset[0]) + minf(float(preset[1]), float(score) / SCORE_PER_SPAWN_SECOND)
+
+
+static func in_wave(t: float) -> bool:
+	for start: float in WAVES:
+		if t >= start and t < start + WAVE_TIME:
+			return true
+	return false
 
 
 # The pressure that sets how many enemies come: the same score share on a higher clock floor.

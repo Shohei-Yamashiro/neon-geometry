@@ -688,3 +688,15 @@ msgstr "Move  Slide a finger (anywhere)      Attack  Auto      Pause  ‖ top ri
 
 msgid "指を滑らせた方へ移動    武器は自動で攻撃    右上の ‖ でポーズ"
 msgstr "Slide a finger to move    Weapons fire on their own    ‖ top right to pause"
+
+msgid "1版目寄り（きびしめ）"
+msgstr "Like v1 (harder)"
+
+msgid "中間"
+msgstr "Middle"
+
+msgid "3版目寄り（やさしめ）"
+msgstr "Like v3 (easier)"
+
+msgid "【確認用】道中の強さ：%s\n1・2・3 キーで切り替え（1 きびしめ／2 中間／3 やさしめ）。次の敵から効きます"
+msgstr "[Test] Run toughness: %s\nKeys 1-3 switch it (1 harder / 2 middle / 3 easier). Applies to new enemies"

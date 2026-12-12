@@ -22,7 +22,7 @@
 | `scenes/ui/*.tscn` | UI 画面（タイトル・HUD・レベルアップ・リザルト・ポーズ・ライブラリ・ライセンス）と共通テーマ `ui_theme.tres` |
 | `scripts/game.gd` | 進行の中心：開始・ポーズ・終了、敵の押し合い、経験値と回復（低HPほど回復が出やすい）、レベルアップの候補、UI の切り替え。`elapsed` は TIME_LIMIT で止まり、そこでボスを出して `boss_time` を数える（`run_time()` が合計）。`query_enemies` はボスの部位（グリッドに入れない）を毎回足す |
 | `scripts/boss.gd`・`boss_part.gd` | ボス（仮の見た目）。部位4つ（`boss_part.gd`）が守る核：部位を全部壊すと核が変形して第2形態（弾の輪・予告つきの突進）。部位は敵と同じ呼び出しに答える（ノックバック・引き寄せ・減速・スタンは効かない、燃焼は効く）。守られた核は弾を止めて接触で痛いが、ダメージは受けず「enemies」に入らない。HUD の帯の下にボスの体力の帯（`scripts/ui/hud.gd`） |
-| `scripts/balance.gd` | 武器・パッシブ・敵・出現・スコア・ボスの調整値の表。出現の量は `spawn_density`、敵の種類と強さは `spawn_pressure` で決まる（どちらも時間の下限＋スコア分、上限あり。量のほうが時間の下限が高い） |
+| `scripts/balance.gd` | 武器・パッシブ・敵・出現・スコア・ボスの調整値の表。出現の量は `spawn_density`、敵の種類と強さは `spawn_pressure` で決まる（どちらも時間の下限＋スコア分、上限あり。量のほうが時間の下限が高い）。強さは確認用に3段階（`TOUGH_PRESETS`、ポーズ中に 1・2・3 キー。公開前に外す）。1:30と3:00から30秒は敵の波（`WAVES`） |
 | `scripts/palette.gd` | 色定義とアートの決まり（味方は寒色・偶数角、敵は暖色・奇数角） |
 | `scripts/soft_draw.gd` | 帯・光線を端の辺が見えない形で描く部品（`beam`・`glow`）。演出で矩形を使うときはこれを通す（突進の予告線は例外） |
 | `scripts/shapes.gd` | 形の変わらない図形（敵・自機・ジェム・HUD 以外の輪郭や塗り）を一度だけメッシュにして使い回す部品。`draw_polyline`・`draw_colored_polygon`・`draw_circle`・`draw_arc` は描き直すたびに GPU へ頂点を送り直して重いので、毎フレーム描き直すものはこれを通す（色は `draw_mesh` の modulate、位置と回転は transform。ずらして描くときは `Shapes.reach` で描く範囲を伝える。線の太さを保ったまま大きさが変わる形には使えない） |

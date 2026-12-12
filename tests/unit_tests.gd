@@ -2313,11 +2313,11 @@ func test_stun_holds_a_wind_up_until_it_ends() -> void:
 # --- Spawn pressure and low-HP kits (T-20261212-003) ---
 
 func test_spawn_pressure_has_a_clock_floor_and_a_capped_score_share() -> void:
-	check(is_equal_approx(Balance.spawn_pressure(100.0, 0), 100.0 * Balance.SPAWN_TIME_SHARE), "with no score, pressure is the clock's share")
+	check(is_equal_approx(Balance.spawn_pressure(100.0, 0), 100.0 * float(Balance.TOUGH_PRESETS[Balance.tough_preset][0])), "with no score, pressure is the clock's share")
 	check(Balance.spawn_pressure(100.0, 30000) > Balance.spawn_pressure(100.0, 0), "score raises the pressure")
 	check(Balance.spawn_pressure(60.0, 0) > Balance.spawn_pressure(30.0, 0), "the floor rises with the clock")
 	var top := Balance.spawn_pressure(Balance.TIME_LIMIT, 100000000)
-	check(is_equal_approx(top, Balance.TIME_LIMIT * Balance.SPAWN_TIME_SHARE + Balance.SCORE_TOUGH_MAX), "the toughness score share is capped, got %.1f" % top)
+	check(is_equal_approx(top, Balance.TIME_LIMIT * float(Balance.TOUGH_PRESETS[Balance.tough_preset][0]) + float(Balance.TOUGH_PRESETS[Balance.tough_preset][1])), "the toughness score share is capped, got %.1f" % top)
 	var crowd := Balance.spawn_density(Balance.TIME_LIMIT, 100000000)
 	check(is_equal_approx(crowd, Balance.TIME_LIMIT * Balance.DENSITY_TIME_SHARE + Balance.SCORE_SPAWN_MAX), "the numbers score share is capped, got %.1f" % crowd)
 	# Kind weights must still leave triangles at the highest pressure a run can reach.
@@ -2510,3 +2510,26 @@ func test_falling_to_the_boss_still_reads_as_reaching_it() -> void:
 	early.player.take_hit(9999)
 	check(early.game_over_layer.get_node("Root/Title").text == early.tr("ゲームオーバー"), "an early death is a plain game over")
 	early.free()
+
+
+func test_toughness_presets_order_from_hard_to_easy() -> void:
+	var keep := Balance.tough_preset
+	var values: Array[float] = []
+	for i in Balance.TOUGH_PRESETS.size():
+		Balance.tough_preset = i
+		values.append(Balance.spawn_pressure(200.0, 50000))
+	Balance.tough_preset = keep
+	check(values[0] > values[1] and values[1] > values[2], "presets run from hard to easy, got %s" % [values])
+	check(Balance.TOUGH_PRESET_NAMES.size() == Balance.TOUGH_PRESETS.size(), "every preset has a name")
+
+
+func test_waves_come_and_go() -> void:
+	check(not Balance.in_wave(Balance.WAVES[0] - 1.0) and Balance.in_wave(Balance.WAVES[0] + 1.0), "a wave starts at its time")
+	check(not Balance.in_wave(Balance.WAVES[0] + Balance.WAVE_TIME + 0.1), "a wave ends after WAVE_TIME")
+	check(Balance.WAVES.back() + Balance.WAVE_TIME <= Balance.TIME_LIMIT, "every wave ends before the boss")
+	var game = _new_game()
+	game.elapsed = Balance.WAVES[0] + 0.5
+	game.spawner.ring_cd = 100.0
+	game.spawner.update(DT)
+	check(game.spawner.ring_cd <= Balance.ring_interval(Balance.spawn_density(game.elapsed, game.score)), "a wave opens with a ring at once")
+	game.free()

@@ -59,7 +59,11 @@ func refresh(game) -> void:
 func _refresh_clock(game) -> void:
 	var remaining: float = game._remaining()
 	_time_label.text = UiText.format_time(ceilf(remaining))
-	if remaining <= Balance.LAST_SPURT and game.phase != game.Phase.GAME_OVER:
+	if Balance.in_wave(game.elapsed) and game.phase != game.Phase.GAME_OVER:
+		# During a surge the clock pulses orange, so the squeeze reads as an event that will pass.
+		var beat := 0.75 + 0.25 * sin(game.elapsed * 6.0)
+		_set_time_color(Color(1.0, 0.6 * beat + 0.15, 0.2))
+	elif remaining <= Balance.LAST_SPURT and game.phase != game.Phase.GAME_OVER:
 		var pulse := 0.75 + 0.25 * sin(game.elapsed * 8.0)
 		_set_time_color(Color(1.0, 0.35 * pulse + 0.1, 0.35 * pulse + 0.1))
 	else:

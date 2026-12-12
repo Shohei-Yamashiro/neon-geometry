@@ -194,6 +194,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		Phase.PAUSED:
 			if key.keycode in [KEY_ESCAPE, KEY_P]:
 				_resume()
+			elif key.keycode in [KEY_1, KEY_2, KEY_3, KEY_KP_1, KEY_KP_2, KEY_KP_3]:
+				# Play-testing only (see Balance.TOUGH_PRESETS).
+				var index: int = {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_KP_1: 0, KEY_KP_2: 1, KEY_KP_3: 2}[key.keycode]
+				Balance.tough_preset = index
+				pause_layer.refresh_tuning()
+				audio.play("ui")
 		Phase.GAME_OVER:
 			if game_over_layer.visible and key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_R]:
 				_restart()
@@ -225,6 +231,7 @@ func _pause() -> void:
 	phase = Phase.PAUSED
 	world.process_mode = Node.PROCESS_MODE_DISABLED
 	pause_layer.visible = true
+	pause_layer.refresh_tuning()
 	audio.play("ui")
 	audio.dim_music(true)
 

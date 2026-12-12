@@ -17,6 +17,7 @@ const BEHAVIOR_PACK_MAX := 3
 var game
 var trickle_cd := 0.6
 var ring_cd := 0.4
+var _was_wave := false
 
 
 func _init(owner_game) -> void:
@@ -33,13 +34,18 @@ func update(delta: float) -> void:
 			spawn_pack(pressure)
 		return
 	var spurt := Balance.LAST_SPURT_SPAWN if game._remaining() <= Balance.LAST_SPURT else 1.0
+	var wave := Balance.in_wave(game.elapsed)
 	trickle_cd -= delta
 	if trickle_cd <= 0.0:
-		trickle_cd = Balance.trickle_interval(pressure) * spurt
+		trickle_cd = Balance.trickle_interval(pressure) * spurt * (Balance.WAVE_TRICKLE if wave else 1.0)
 		spawn_pack(pressure)
+	# A surge opens with a ring at once, then keeps them coming.
+	if wave and not _was_wave:
+		ring_cd = 0.0
+	_was_wave = wave
 	ring_cd -= delta
 	if ring_cd <= 0.0:
-		ring_cd = Balance.ring_interval(pressure) * spurt
+		ring_cd = Balance.ring_interval(pressure) * spurt * (Balance.WAVE_RING if wave else 1.0)
 		spawn_ring(pressure)
 
 

@@ -8,9 +8,9 @@ const BULLET_SPEED := 560.0
 const BASE_MAGNET := 140.0
 
 # --- Round: survive TIME_LIMIT, then the boss arrives; beating it clears the run ---
-const TIME_LIMIT := 180.0
+const TIME_LIMIT := 240.0
 const LAST_SPURT := 30.0
-const LAST_SPURT_SPAWN := 0.85
+const LAST_SPURT_SPAWN := 1.0
 const CLEAR_BONUS := 3000
 const HP_BONUS_PER_POINT := 20
 # Beating the boss: a flat bonus, plus points for every second under BOSS_PAR_TIME.
@@ -22,8 +22,8 @@ const BOSS_PART_SCORE := 500
 
 # --- Boss: fixed strength. Four armour pods guard the core; once they are gone the core transforms and fights alone ---
 const BOSS_POD_COUNT := 4
-const BOSS_POD_HP := 1200
-const BOSS_CORE_HP := 4500
+const BOSS_POD_HP := 2200
+const BOSS_CORE_HP := 5500
 const BOSS_POD_RADIUS := 32.0
 const BOSS_CORE_RADIUS := 60.0
 # Distance from the core's centre to each pod's, and how fast the ring of pods turns (rad/s).
@@ -35,17 +35,25 @@ const BOSS_SPEED := 60.0
 const BOSS_CORE_SPEED := 70.0
 # The boss hangs about this far from the player, drifting sideways; past BOSS_CATCH_UP it hurries back.
 const BOSS_KEEP_DISTANCE := 250.0
+const BOSS_CORE_KEEP_DISTANCE := 170.0
 const BOSS_DRIFT := 35.0
 const BOSS_CATCH_UP := 750.0
-const BOSS_CONTACT_DAMAGE := 16
-const BOSS_POD_CONTACT_DAMAGE := 10
-const BOSS_SHOT_DAMAGE := 8
+const BOSS_CONTACT_DAMAGE := 30
+const BOSS_POD_CONTACT_DAMAGE := 14
+const BOSS_SHOT_DAMAGE := 20
 # Armour stage: the pods take turns firing a fan of three at the player.
-const BOSS_POD_SHOT_INTERVAL := 2.4
+const BOSS_POD_SHOT_INTERVAL := 1.8
+const BOSS_POD_FAN := 5
+# Boss shots fly faster than the horde's (SHOT_SPEED), so its attacks have to be dodged, not just walked away from.
+const BOSS_SHOT_SPEED := 270.0
+# Kits drop at this share of their usual rate during the fight, so it is won on the build, not on repairs.
+const BOSS_HEAL_SHARE := 0.3
 # Core stage: a ring of shots, and a telegraphed charge.
-const BOSS_RING_INTERVAL := 3.2
-const BOSS_RING_SHOTS := 16
-const BOSS_DASH_INTERVAL := 6.5
+const BOSS_RING_INTERVAL := 2.6
+const BOSS_RING_SHOTS := 22
+# Between rings the core also fires an aimed fan of five.
+const BOSS_CORE_FAN_INTERVAL := 1.6
+const BOSS_DASH_INTERVAL := 5.0
 const BOSS_DASH_WINDUP := 0.9
 const BOSS_DASH_SPEED := 760.0
 const BOSS_DASH_OVERSHOOT := 220.0
@@ -594,20 +602,22 @@ static func heal_drop_mult(hp: int, max_hp: int) -> float:
 # A weak build kills slowly, scores little and so meets a thinner horde; a strong one draws a thicker crowd.
 # Pressure also decides which kinds join and how tough each one is (HP, speed, contact damage), so a weak build
 # meets a milder horde and a strong one a fiercer crowd. For a typical run pressure tracks the clock.
-const SPAWN_TIME_SHARE := 0.45
+const SPAWN_TIME_SHARE := 0.3
 # How many come (packs and rings) uses a higher clock floor than which kinds and how tough: a weak build was
 # undone by chargers, shooters and tougher bodies, not by numbers, and a thin early horde had the player
 # hunting for enemies (owner, 2026-12-12).
 const DENSITY_TIME_SHARE := 0.6
 const SCORE_PER_SPAWN_SECOND := 750.0
 const SCORE_SPAWN_MAX := 130.0
+# Toughness takes a smaller score share than numbers, so a strong build meets more enemies, not walls of them.
+const SCORE_TOUGH_MAX := 60.0
 # While the boss is out the edge packs keep coming at this share of their rate, and rings stop.
 const BOSS_TRICKLE_SHARE := 0.3
 const BOSS_ENEMY_CAP := 90
 
 
 static func spawn_pressure(t: float, score: int) -> float:
-	return t * SPAWN_TIME_SHARE + minf(SCORE_SPAWN_MAX, float(score) / SCORE_PER_SPAWN_SECOND)
+	return t * SPAWN_TIME_SHARE + minf(SCORE_TOUGH_MAX, float(score) / SCORE_PER_SPAWN_SECOND)
 
 
 # The pressure that sets how many enemies come: the same score share on a higher clock floor.

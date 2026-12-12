@@ -113,6 +113,9 @@ msgstr "Boss  %d    Time %s  %d"
 msgid "ボス戦 %s    部位破壊  %d"
 msgstr "Boss fight %s    Parts  %d"
 
+msgid "ボス到達"
+msgstr "Reached the Boss"
+
 msgid "ボス戦"
 msgstr "Boss"
 

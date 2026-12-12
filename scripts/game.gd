@@ -354,6 +354,8 @@ func _on_enemy_died(at: Vector2, value: int, points: int) -> void:
 	# Low HP raises the chance, but only while few kits lie around, so help comes without a flood.
 	if get_tree().get_nodes_in_group("heals").size() < Balance.HEAL_LOW_HP_FIELD:
 		chance *= Balance.heal_drop_mult(int(player.hp), int(player.max_hp))
+	if boss != null:
+		chance *= Balance.BOSS_HEAL_SHARE
 	if randf() < chance:
 		drop_heal(at)
 
@@ -490,7 +492,7 @@ func _finish(survived: bool) -> void:
 		lines.append(tr("ボス戦 %s    部位破壊  %d") % [UiText.format_time(boss_time), boss_part_score])
 	else:
 		lines.append(tr("生存 %s / %s") % [UiText.format_time(elapsed), UiText.format_time(Balance.TIME_LIMIT)])
-	game_over_layer.show_result(survived, score, rank, scores.best, lines)
+	game_over_layer.show_result(survived, score, rank, scores.best, lines, boss != null)
 	await get_tree().create_timer(GAME_OVER_DELAY).timeout
 	game_over_layer.visible = true
 

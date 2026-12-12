@@ -125,7 +125,7 @@ func _place_pods(_delta: float) -> void:
 
 
 # Hangs about BOSS_KEEP_DISTANCE from the player, sliding sideways so shots come from changing angles.
-func _move(delta: float, pace: float) -> void:
+func _move(delta: float, pace: float, keep := Balance.BOSS_KEEP_DISTANCE) -> void:
 	var to_player := _player.global_position - global_position
 	var dist := to_player.length()
 	if dist < 1.0:
@@ -134,9 +134,9 @@ func _move(delta: float, pace: float) -> void:
 	var step := Vector2.ZERO
 	if dist > Balance.BOSS_CATCH_UP:
 		step = dir * pace * 3.0
-	elif dist > Balance.BOSS_KEEP_DISTANCE:
+	elif dist > keep:
 		step = dir * pace
-	elif dist < Balance.BOSS_KEEP_DISTANCE * 0.7:
+	elif dist < keep * 0.7:
 		step = -dir * pace * 0.6
 	step += dir.orthogonal() * Balance.BOSS_DRIFT * _drift_sign
 	global_position += step * delta
@@ -150,20 +150,28 @@ func _pod_fire() -> void:
 		return
 	# Fewer pods fire a little more often, so breaking armour shifts the danger instead of removing it.
 	_shot_cd = Balance.BOSS_POD_SHOT_INTERVAL * (0.55 + 0.45 * float(alive_pods.size()) / float(Balance.BOSS_POD_COUNT))
+	# Two pods fire at once (from opposite sides while they can), so the fans cross.
+	for k in mini(2, alive_pods.size()):
+		var pod := alive_pods[(_pod_turn + k * maxi(1, alive_pods.size() / 2)) % alive_pods.size()]
+		var dir := (_player.global_position - pod.global_position).normalized()
+		_fire_fan(pod.global_position + dir * pod.radius, dir, Balance.BOSS_POD_FAN, Balance.SHOT_FAN)
 	_pod_turn = (_pod_turn + 1) % alive_pods.size()
-	var pod := alive_pods[_pod_turn]
-	var dir := (_player.global_position - pod.global_position).normalized()
-	_fire_fan(pod.global_position + dir * pod.radius, dir, 3, Balance.SHOT_FAN)
 
 
 func _update_core(delta: float) -> void:
 	core.rotation += delta * (1.6 if _dash_state == 0 else 5.0)
 	if _dash_state == 0:
-		_move(delta, Balance.BOSS_CORE_SPEED)
+		# Bare and angry, the core presses in closer than the armoured boss did.
+		_move(delta, Balance.BOSS_CORE_SPEED, Balance.BOSS_CORE_KEEP_DISTANCE)
 		_ring_cd -= delta
 		if _ring_cd <= 0.0:
 			_ring_cd = Balance.BOSS_RING_INTERVAL
 			_fire_ring()
+		_shot_cd -= delta
+		if _shot_cd <= 0.0:
+			_shot_cd = Balance.BOSS_CORE_FAN_INTERVAL
+			var dir := (_player.global_position - global_position).normalized()
+			_fire_fan(global_position + dir * Balance.BOSS_CORE_RADIUS, dir, 5, Balance.SHOT_FAN * 0.7)
 		_dash_cd -= delta
 		if _dash_cd <= 0.0:
 			_dash_state = 1
@@ -206,6 +214,7 @@ func _spawn_shot(at: Vector2, dir: Vector2) -> void:
 	var shot := EnemyShotScript.new()
 	shot.direction = dir
 	shot.damage = int(round(float(Balance.BOSS_SHOT_DAMAGE) * Balance.ENEMY_DAMAGE_MULT))
+	shot._speed = Balance.BOSS_SHOT_SPEED
 	get_parent().add_child(shot)
 	shot.global_position = at
 

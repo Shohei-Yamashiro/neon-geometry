@@ -2317,14 +2317,16 @@ func test_spawn_pressure_has_a_clock_floor_and_a_capped_score_share() -> void:
 	check(Balance.spawn_pressure(100.0, 30000) > Balance.spawn_pressure(100.0, 0), "score raises the pressure")
 	check(Balance.spawn_pressure(60.0, 0) > Balance.spawn_pressure(30.0, 0), "the floor rises with the clock")
 	var top := Balance.spawn_pressure(Balance.TIME_LIMIT, 100000000)
-	check(is_equal_approx(top, Balance.TIME_LIMIT * Balance.SPAWN_TIME_SHARE + Balance.SCORE_SPAWN_MAX), "the score share is capped, got %.1f" % top)
+	check(is_equal_approx(top, Balance.TIME_LIMIT * Balance.SPAWN_TIME_SHARE + Balance.SCORE_TOUGH_MAX), "the toughness score share is capped, got %.1f" % top)
+	var crowd := Balance.spawn_density(Balance.TIME_LIMIT, 100000000)
+	check(is_equal_approx(crowd, Balance.TIME_LIMIT * Balance.DENSITY_TIME_SHARE + Balance.SCORE_SPAWN_MAX), "the numbers score share is capped, got %.1f" % crowd)
 	# Kind weights must still leave triangles at the highest pressure a run can reach.
 	var tri := 0
 	for i in 4000:
 		if Balance.pick_enemy_kind(top) == "tri":
 			tri += 1
 	check(tri > 0, "kind weights sum to 1 or more at the top pressure")
-	check(Balance.trickle_interval(top) < Balance.trickle_interval(Balance.TIME_LIMIT * Balance.SPAWN_TIME_SHARE),
+	check(Balance.trickle_interval(crowd) < Balance.trickle_interval(Balance.TIME_LIMIT * Balance.DENSITY_TIME_SHARE),
 		"a high score brings packs faster than the floor alone")
 
 
@@ -2489,4 +2491,22 @@ func test_boss_fight_keeps_a_thin_stream_of_enemies() -> void:
 
 func test_spawn_density_floor_sits_above_toughness_floor() -> void:
 	check(Balance.spawn_density(120.0, 0) > Balance.spawn_pressure(120.0, 0), "numbers keep a higher clock floor than kinds and toughness")
-	check(is_equal_approx(Balance.spawn_density(0.0, 30000) - Balance.spawn_pressure(0.0, 30000), 0.0), "both share the same score part")
+	check(Balance.spawn_density(0.0, 30000) > 0.0 and Balance.spawn_pressure(0.0, 30000) > 0.0, "score raises both")
+
+
+func test_falling_to_the_boss_still_reads_as_reaching_it() -> void:
+	ScoreStore.persist = false
+	var game = _new_game()
+	game.elapsed = Balance.TIME_LIMIT
+	game._spawn_boss()
+	game.boss_time = 20.0
+	game.player.take_hit(9999)
+	var title: String = game.game_over_layer.get_node("Root/Title").text
+	check(title == game.tr("ボス到達"), "a death in the boss fight is titled as reaching the boss, got %s" % title)
+	check(not game.cleared and float(game.scores.records[0]["time"]) >= Balance.TIME_LIMIT, "the record keeps a time past the round clock")
+	game.free()
+	var early = _new_game()
+	early.elapsed = 50.0
+	early.player.take_hit(9999)
+	check(early.game_over_layer.get_node("Root/Title").text == early.tr("ゲームオーバー"), "an early death is a plain game over")
+	early.free()

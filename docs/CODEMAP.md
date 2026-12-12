@@ -6,7 +6,7 @@
 最終更新：2026-12-12（T-20261212-003）
 
 ## 1. 全体像
-- Godot 4.7.2、GDScript のみ。サバイバー系アクション（攻撃は自動、移動だけ操作）。3分生き残るとボスが現れ、倒すとクリア
+- Godot 4.7.2、GDScript のみ。サバイバー系アクション（攻撃は自動、移動だけ操作）。4分生き残るとボスが現れ、倒すとクリア
 - 画面は 1280×720（stretch：canvas_items、リサイズ不可）。レンダラーは Forward+（Windows は D3D12）、HDR 2D でグロー
 - 外部の画像・音声素材はなし。見た目はコード描画、効果音と BGM は `tools/audio/` の自作シンセで WAV を作って `assets/audio/` に置く
 - 調整値は `scripts/balance.gd`、色とアートの決まりは `scripts/palette.gd` に集めてある

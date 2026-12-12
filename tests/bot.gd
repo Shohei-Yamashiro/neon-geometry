@@ -42,7 +42,9 @@ func _process(_delta: float) -> bool:
 		game._start_game()
 		game.player.hurt.connect(func(amount: int):
 			hits += 1
-			damage_taken += amount)
+			damage_taken += amount
+			if game.boss != null:
+				boss_damage += amount)
 		return false
 	if frame < 3:
 		return false
@@ -67,6 +69,7 @@ var heavy_frames := 0
 
 
 var boss_log: Array[String] = []
+var boss_damage := 0
 var boss_pods_seen := -1
 var boss_arrival_level := 0
 var boss_arrival_hp := 0
@@ -235,5 +238,5 @@ func _final() -> void:
 		peak_enemies, sum_frame_ms / maxf(1.0, frames_tracked), heavy_frame_ms / maxf(1.0, heavy_frames), peak_physics_ms, peak_process_ms])
 	print("LEVELS " + ", ".join(level_log))
 	if game.boss != null:
-		print("BOSS level_at_arrival=%d pods_broken_at=%s core_exposed_at=%s fight=%.1fs hp_at_arrival=%d" % [
-			boss_arrival_level, boss_log, "%.1f" % core_exposed_at if core_exposed_at >= 0.0 else "-", game.boss_time, boss_arrival_hp])
+		print("BOSS level_at_arrival=%d pods_broken_at=%s core_exposed_at=%s fight=%.1fs hp_at_arrival=%d damage_in_fight=%d" % [
+			boss_arrival_level, boss_log, "%.1f" % core_exposed_at if core_exposed_at >= 0.0 else "-", game.boss_time, boss_arrival_hp, boss_damage])

@@ -83,8 +83,8 @@ msgid "・"
 msgstr " · "
 
 # Result
-msgid "タイムアップ！"
-msgstr "Time Up!"
+msgid "ボス撃破！"
+msgstr "BOSS DEFEATED!"
 
 msgid "ゲームオーバー"
 msgstr "Game Over"
@@ -104,8 +104,20 @@ msgstr "Upgrade bonus  %d"
 msgid "回復ボーナス  %d"
 msgstr "Heal bonus  %d"
 
-msgid "クリア  %d    残りHP  %d"
-msgstr "Clear  %d    HP left  %d"
+msgid "クリア  %d    残りHP  %d    部位破壊  %d"
+msgstr "Clear  %d    HP left  %d    Parts  %d"
+
+msgid "ボス撃破  %d    タイム %s  %d"
+msgstr "Boss  %d    Time %s  %d"
+
+msgid "ボス戦 %s    部位破壊  %d"
+msgstr "Boss fight %s    Parts  %d"
+
+msgid "ボス到達"
+msgstr "Reached the Boss"
+
+msgid "ボス戦"
+msgstr "Boss"
 
 msgid "生存 %s / %s"
 msgstr "Survived %s / %s"
@@ -676,3 +688,15 @@ msgstr "Move  Slide a finger (anywhere)      Attack  Auto      Pause  ‖ top ri
 
 msgid "指を滑らせた方へ移動    武器は自動で攻撃    右上の ‖ でポーズ"
 msgstr "Slide a finger to move    Weapons fire on their own    ‖ top right to pause"
+
+msgid "1版目寄り（きびしめ）"
+msgstr "Like v1 (harder)"
+
+msgid "中間"
+msgstr "Middle"
+
+msgid "3版目寄り（やさしめ）"
+msgstr "Like v3 (easier)"
+
+msgid "【確認用】道中の強さ：%s\n1・2・3 キーで切り替え（1 きびしめ／2 中間／3 やさしめ）。次の敵から効きます"
+msgstr "[Test] Run toughness: %s\nKeys 1-3 switch it (1 harder / 2 middle / 3 easier). Applies to new enemies"

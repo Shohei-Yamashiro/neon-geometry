@@ -6,28 +6,100 @@ const StatusPanel := preload("res://scripts/ui/status_panel.gd")
 
 const TEXT_COLOR := Color(0.96, 0.97, 0.98)
 
+# Boss bar: just under the top band, centred. Built in code, shown only while the boss is out.
+const BOSS_BAR_RECT := Rect2(390.0, 98.0, 500.0, 8.0)
+const BOSS_COLOR := Color(1.0, 0.2, 0.35)
+const WARNING_TIME := 2.5
+
 var _time_color := Color(0, 0, 0, 0)
+var _boss_bar: Control
+var _boss_ratio := 1.0
+var _warning: Label
 
 @onready var _status: StatusPanel = $Root/Status
 @onready var _time_label: Label = $Root/TimeLabel
+@onready var _time_caption: Label = $Root/TimeCaption
 @onready var _score_label: Label = $Root/ScoreLabel
 @onready var _kills_label: Label = $Root/KillsLabel
 @onready var _weapon_icons: Array[Node] = $Root/WeaponIcons.get_children()
 @onready var _passive_icons: Array[Node] = $Root/PassiveIcons.get_children()
 
 
+func _ready() -> void:
+	_boss_bar = Control.new()
+	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_bar.position = BOSS_BAR_RECT.position
+	_boss_bar.size = BOSS_BAR_RECT.size
+	_boss_bar.visible = false
+	_boss_bar.draw.connect(_draw_boss_bar)
+	$Root.add_child(_boss_bar)
+	_warning = Label.new()
+	_warning.text = "WARNING"
+	_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_warning.position = Vector2(340.0, 250.0)
+	_warning.size = Vector2(600.0, 80.0)
+	_warning.add_theme_font_size_override("font_size", 64)
+	_warning.add_theme_color_override("font_color", Color(1.6, 0.35, 0.45))
+	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_warning.visible = false
+	$Root.add_child(_warning)
+
+
 func refresh(game) -> void:
 	var xp_ratio := float(game.xp) / float(maxi(1, game.xp_to_next))
 	_status.set_values(game.level, xp_ratio, int(game.player.hp), int(game.player.max_hp), game.elapsed)
+	_refresh_boss(game)
+	if not game.boss_active():
+		_refresh_clock(game)
+	_score_label.text = "%d" % game.score
+	_kills_label.text = "%d" % game.kills
+	_refresh_icons(game)
+
+
+func _refresh_clock(game) -> void:
 	var remaining: float = game._remaining()
 	_time_label.text = UiText.format_time(ceilf(remaining))
-	if remaining <= Balance.LAST_SPURT and game.phase != game.Phase.GAME_OVER:
+	if Balance.in_wave(game.elapsed) and game.phase != game.Phase.GAME_OVER:
+		# During a surge the clock pulses orange, so the squeeze reads as an event that will pass.
+		var beat := 0.75 + 0.25 * sin(game.elapsed * 6.0)
+		_set_time_color(Color(1.0, 0.6 * beat + 0.15, 0.2))
+	elif remaining <= Balance.LAST_SPURT and game.phase != game.Phase.GAME_OVER:
 		var pulse := 0.75 + 0.25 * sin(game.elapsed * 8.0)
 		_set_time_color(Color(1.0, 0.35 * pulse + 0.1, 0.35 * pulse + 0.1))
 	else:
 		_set_time_color(TEXT_COLOR)
-	_score_label.text = "%d" % game.score
-	_kills_label.text = "%d" % game.kills
+
+
+# While the boss is out the clock counts the fight up from its arrival, and the bar shows its health.
+func _refresh_boss(game) -> void:
+	var active: bool = game.boss_active()
+	_boss_bar.visible = active and game.phase != game.Phase.GAME_OVER
+	_warning.visible = active and game.boss_time < WARNING_TIME and game.phase != game.Phase.GAME_OVER
+	if not active:
+		return
+	_time_caption.text = tr("ボス戦")
+	_time_label.text = UiText.format_time(floorf(game.boss_time))
+	_set_time_color(Color(1.0, 0.55, 0.6))
+	if _warning.visible:
+		_warning.modulate.a = 0.55 + 0.45 * absf(sin(game.boss_time * 6.0))
+	var ratio: float = game.boss.health_ratio() if is_instance_valid(game.boss) else 0.0
+	if ratio != _boss_ratio:
+		_boss_ratio = ratio
+		_boss_bar.queue_redraw()
+
+
+func _draw_boss_bar() -> void:
+	var size := _boss_bar.size
+	_boss_bar.draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.02, 0.05, 0.8))
+	_boss_bar.draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * _boss_ratio, size.y)), Color(BOSS_COLOR.r * 1.6, BOSS_COLOR.g * 1.6, BOSS_COLOR.b * 1.6))
+	# Notches where each pod's share ends, so breaking armour reads on the bar.
+	var total := float(Balance.BOSS_POD_HP * Balance.BOSS_POD_COUNT + Balance.BOSS_CORE_HP)
+	for i in Balance.BOSS_POD_COUNT:
+		var x := size.x * float(Balance.BOSS_CORE_HP + Balance.BOSS_POD_HP * i) / total
+		_boss_bar.draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(0.0, 0.0, 0.0, 0.8), 2.0)
+
+
+func _refresh_icons(game) -> void:
 	var weapon_ids: Array = game.weapons.keys()
 	for i in _weapon_icons.size():
 		if i < weapon_ids.size():

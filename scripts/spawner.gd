@@ -17,6 +17,7 @@ const BEHAVIOR_PACK_MAX := 3
 var game
 var trickle_cd := 0.6
 var ring_cd := 0.4
+var _was_wave := false
 
 
 func _init(owner_game) -> void:
@@ -24,34 +25,48 @@ func _init(owner_game) -> void:
 
 
 func update(delta: float) -> void:
+	var pressure := Balance.spawn_density(game.elapsed, game.score)
+	if game.boss_active():
+		# A thinner stream keeps the fight lively without burying the boss; no rings close in.
+		trickle_cd -= delta
+		if trickle_cd <= 0.0:
+			trickle_cd = Balance.trickle_interval(pressure) / Balance.BOSS_TRICKLE_SHARE
+			spawn_pack(pressure)
+		return
 	var spurt := Balance.LAST_SPURT_SPAWN if game._remaining() <= Balance.LAST_SPURT else 1.0
+	var wave := Balance.in_wave(game.elapsed)
 	trickle_cd -= delta
 	if trickle_cd <= 0.0:
-		trickle_cd = Balance.trickle_interval(game.elapsed) * spurt
-		spawn_pack()
+		trickle_cd = Balance.trickle_interval(pressure) * spurt * (Balance.WAVE_TRICKLE if wave else 1.0)
+		spawn_pack(pressure)
+	# A surge opens with a ring at once, then keeps them coming.
+	if wave and not _was_wave:
+		ring_cd = 0.0
+	_was_wave = wave
 	ring_cd -= delta
 	if ring_cd <= 0.0:
-		ring_cd = Balance.ring_interval(game.elapsed) * spurt
-		spawn_ring()
+		ring_cd = Balance.ring_interval(pressure) * spurt * (Balance.WAVE_RING if wave else 1.0)
+		spawn_ring(pressure)
 
 
 func spawn_enemy(kind: String, at: Vector2) -> void:
-	if game._enemy_count() >= Balance.ENEMY_CAP:
+	if game._enemy_count() >= (Balance.BOSS_ENEMY_CAP if game.boss_active() else Balance.ENEMY_CAP):
 		return
 	if Balance.ENEMY_KINDS[kind].get("behavior", "") == "shoot" and game.get_tree().get_nodes_in_group("shooters").size() >= Balance.SHOOTER_MAX:
 		kind = "penta"
 	var enemy := EnemyScript.new()
-	enemy.setup(kind, game.elapsed)
+	enemy.setup(kind, Balance.spawn_pressure(game.elapsed, game.score))
 	enemy.died.connect(game._on_enemy_died)
 	game.world.add_child(enemy)
 	enemy.global_position = at
 
 
 # A small clump entering from one point on the screen edge, usually on the side with the fewest enemies.
-func spawn_pack() -> void:
+# `pressure` is the density (Balance.spawn_density); the kind and toughness use Balance.spawn_pressure.
+func spawn_pack(pressure: float) -> void:
 	var origin := sparse_edge_position(sector_counts()) if randf() < PACK_SPARSE else edge_spawn_position()
-	var kind := Balance.pick_enemy_kind(game.elapsed)
-	var count := Balance.trickle_pack(game.elapsed)
+	var kind := Balance.pick_enemy_kind(Balance.spawn_pressure(game.elapsed, game.score))
+	var count := Balance.trickle_pack(pressure)
 	if Balance.ENEMY_KINDS[kind].has("behavior"):
 		count = mini(count, BEHAVIOR_PACK_MAX)
 	for i in count:
@@ -59,8 +74,8 @@ func spawn_pack() -> void:
 
 
 # A full ring just outside the screen so enemies close in from every direction.
-func spawn_ring() -> void:
-	var count := Balance.ring_count(game.elapsed)
+func spawn_ring(pressure: float) -> void:
+	var count := Balance.ring_count(pressure)
 	var center: Vector2 = game.camera.spawn_center()
 	# Measured to the farthest screen corner, so the ring stays off screen when the view sits off-centre (HUD_SHIFT).
 	var view: Rect2 = game.camera.view_rect()
@@ -71,7 +86,7 @@ func spawn_ring() -> void:
 	for i in count:
 		var angle := offset + TAU * float(i) / float(count)
 		var jitter := Vector2(randf_range(-20, 20), randf_range(-20, 20))
-		spawn_enemy(Balance.pick_enemy_kind(game.elapsed, false), center + Vector2.from_angle(angle) * radius + jitter)
+		spawn_enemy(Balance.pick_enemy_kind(Balance.spawn_pressure(game.elapsed, game.score), false), center + Vector2.from_angle(angle) * radius + jitter)
 
 
 # Stragglers reappear on the thinnest edge, so outrunning the horde only closes the gap it left.
@@ -80,7 +95,7 @@ func leash_enemies() -> void:
 	var far: Array[Node2D] = []
 	for node in game.get_tree().get_nodes_in_group("enemies"):
 		var enemy := node as Node2D
-		if enemy != null and enemy.global_position.distance_squared_to(origin) > LEASH * LEASH:
+		if enemy != null and not enemy.is_in_group("boss_parts") and enemy.global_position.distance_squared_to(origin) > LEASH * LEASH:
 			far.append(enemy)
 	if far.is_empty():
 		return

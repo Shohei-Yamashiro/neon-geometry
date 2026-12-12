@@ -2104,27 +2104,78 @@ func test_maxed_build_turns_levels_into_healing_or_points() -> void:
 	game.free()
 
 
-func test_time_up_clears_the_field_and_scores_the_bonuses() -> void:
+func test_time_up_brings_the_boss_instead_of_clearing() -> void:
+	var game = _new_game()
+	game.elapsed = Balance.TIME_LIMIT - 0.001
+	game._physics_process(DT)
+	check(game.phase == game.Phase.PLAYING and not game.cleared, "reaching the time limit no longer ends the run")
+	check(game.boss_active() and game.get_tree().get_nodes_in_group("boss").size() == 1, "the boss arrives at the time limit")
+	game._physics_process(DT)
+	game._physics_process(DT)
+	check(game.get_tree().get_nodes_in_group("boss").size() == 1, "only one boss ever arrives")
+	check(game.elapsed == Balance.TIME_LIMIT and is_equal_approx(game.boss_time, DT * 2.0),
+		"the round clock holds at the limit while the fight time counts on, got %.3f" % game.boss_time)
+	check(is_equal_approx(game.run_time(), Balance.TIME_LIMIT + DT * 2.0), "run time adds the fight to the round")
+	game.free()
+
+
+func test_beating_the_boss_clears_the_field_and_scores_the_bonuses() -> void:
 	ScoreStore.persist = false
 	var game = _new_game()
+	game.elapsed = Balance.TIME_LIMIT
+	game._spawn_boss()
 	var enemy = _spawn(game, "tri", Vector2(300, 0))
 	var shot = load("res://scripts/enemy_shot.gd").new()
 	game.world.add_child(shot)
 	game.score = 1000
 	game.pending_levels = 1
 	game.player.hp = 60
-	game.elapsed = Balance.TIME_LIMIT - 0.001
-	game._physics_process(0.01)
-	check(game.phase == game.Phase.GAME_OVER and game.cleared, "reaching the time limit clears the run")
-	check(game.score == 1000 + Balance.CLEAR_BONUS + 60 * Balance.HP_BONUS_PER_POINT, "the clear and remaining-HP bonuses are added, got %d" % game.score)
+	game.boss_time = 30.0
+	game._on_boss_defeated(Vector2.ZERO)
+	var time_bonus := int(Balance.BOSS_PAR_TIME - 30.0) * Balance.BOSS_TIME_BONUS_PER_SEC
+	check(game.phase == game.Phase.GAME_OVER and game.cleared, "beating the boss clears the run")
+	check(game.score == 1000 + Balance.CLEAR_BONUS + 60 * Balance.HP_BONUS_PER_POINT + Balance.BOSS_BONUS + time_bonus,
+		"the clear, remaining-HP, boss and time bonuses are added, got %d" % game.score)
 	check(enemy.is_queued_for_deletion() and shot.is_queued_for_deletion(), "the field is wiped on a clear")
 	check(game.pending_levels == 0 and game.world.process_mode == Node.PROCESS_MODE_DISABLED, "nothing more happens after the end")
-	check(game.scores.records.size() == 1 and game.scores.records[0]["cleared"] == true, "the run is recorded as cleared")
+	check(game.scores.records.size() == 1 and game.scores.records[0]["cleared"] == true
+		and is_equal_approx(float(game.scores.records[0]["time"]), Balance.TIME_LIMIT + 30.0), "the run is recorded as cleared with its full time")
 	var score: int = game.score
 	game._finish(false)
 	game._on_gem_collected(999)
 	check(game.score == score and game.cleared and game.level == 1, "a finished run cannot finish or level again")
 	game.free()
+
+
+func test_slow_boss_fight_gets_no_time_bonus() -> void:
+	ScoreStore.persist = false
+	var game = _new_game()
+	game.elapsed = Balance.TIME_LIMIT
+	game._spawn_boss()
+	game.boss_time = Balance.BOSS_PAR_TIME + 40.0
+	game._on_boss_defeated(Vector2.ZERO)
+	check(game.boss_time_bonus == 0 and game.boss_bonus == Balance.BOSS_BONUS, "past the par time only the flat boss bonus is paid")
+	game.free()
+
+
+# The result panel holds four lines of stats; every outcome must fit.
+func test_result_lines_fit_the_panel() -> void:
+	ScoreStore.persist = false
+	for outcome in ["clear", "boss_death", "early_death"]:
+		var game = _new_game()
+		game.overflow_score = 500
+		game.heal_score = 50
+		if outcome != "early_death":
+			game.elapsed = Balance.TIME_LIMIT
+			game._spawn_boss()
+			game.boss_part_score = Balance.BOSS_PART_SCORE * 2
+		if outcome == "clear":
+			game._on_boss_defeated(Vector2.ZERO)
+		else:
+			game.player.take_hit(9999)
+		var lines: int = game.game_over_layer.get_node("Root/Stats").text.split("\n").size()
+		check(lines <= 4, "%s shows %d result lines, more than the panel holds" % [outcome, lines])
+		game.free()
 
 
 func test_death_ends_the_run_without_bonuses() -> void:
@@ -2256,4 +2307,229 @@ func test_stun_holds_a_wind_up_until_it_ends() -> void:
 	for i in int(1.0 / DT) + int(Balance.DASH_WINDUP / DT) + 4:
 		dasher._physics_process(DT)
 	check(dasher._state != dasher.State.WINDUP, "and charges once the stun and the rest of the wind-up have passed")
+	game.free()
+
+
+# --- Spawn pressure and low-HP kits (T-20261212-003) ---
+
+func test_spawn_pressure_has_a_clock_floor_and_a_capped_score_share() -> void:
+	check(is_equal_approx(Balance.spawn_pressure(100.0, 0), 100.0 * float(Balance.TOUGH_PRESETS[Balance.tough_preset][0])), "with no score, pressure is the clock's share")
+	check(Balance.spawn_pressure(100.0, 30000) > Balance.spawn_pressure(100.0, 0), "score raises the pressure")
+	check(Balance.spawn_pressure(60.0, 0) > Balance.spawn_pressure(30.0, 0), "the floor rises with the clock")
+	var top := Balance.spawn_pressure(Balance.TIME_LIMIT, 100000000)
+	check(is_equal_approx(top, Balance.TIME_LIMIT * float(Balance.TOUGH_PRESETS[Balance.tough_preset][0]) + float(Balance.TOUGH_PRESETS[Balance.tough_preset][1])), "the toughness score share is capped, got %.1f" % top)
+	var crowd := Balance.spawn_density(Balance.TIME_LIMIT, 100000000)
+	check(is_equal_approx(crowd, Balance.TIME_LIMIT * Balance.DENSITY_TIME_SHARE + Balance.SCORE_SPAWN_MAX), "the numbers score share is capped, got %.1f" % crowd)
+	# Kind weights must still leave triangles at the highest pressure a run can reach.
+	var tri := 0
+	for i in 4000:
+		if Balance.pick_enemy_kind(top) == "tri":
+			tri += 1
+	check(tri > 0, "kind weights sum to 1 or more at the top pressure")
+	check(Balance.trickle_interval(crowd) < Balance.trickle_interval(Balance.TIME_LIMIT * Balance.DENSITY_TIME_SHARE),
+		"a high score brings packs faster than the floor alone")
+
+
+func test_weak_runs_meet_milder_enemies() -> void:
+	var game = _new_game()
+	game.elapsed = 150.0
+	game.score = 0
+	var mild = _spawn_plain(game, "penta")
+	game.score = 200000
+	var fierce = _spawn_plain(game, "penta")
+	check(mild.max_hp < fierce.max_hp and mild.speed < fierce.speed, "a low score spawns softer, slower enemies (hp %d vs %d)" % [mild.max_hp, fierce.max_hp])
+	game.free()
+
+
+func _spawn_plain(game, kind: String):
+	game.spawner.spawn_enemy(kind, Vector2(400, 0))
+	var enemies: Array = game.get_tree().get_nodes_in_group("enemies")
+	return enemies[enemies.size() - 1]
+
+
+func test_low_hp_makes_kits_more_likely_up_to_a_cap() -> void:
+	check(Balance.heal_drop_mult(100, 100) == 1.0, "full HP drops kits at the base rate")
+	check(Balance.heal_drop_mult(int(100 * Balance.HEAL_LOW_HP_START), 100) == 1.0, "the boost starts below HEAL_LOW_HP_START")
+	check(is_equal_approx(Balance.heal_drop_mult(0, 100), Balance.HEAL_LOW_HP_MULT), "at 0 HP the boost is HEAL_LOW_HP_MULT")
+	check(Balance.heal_drop_mult(20, 100) > Balance.heal_drop_mult(40, 100), "lower HP means a higher chance")
+	# With the field already holding HEAL_LOW_HP_FIELD kits, a low-HP kill rolls at the base rate.
+	var game = _new_game()
+	game.player.hp = 1
+	seed(7)
+	var drops := 0
+	for i in 400:
+		var before: int = game.get_tree().get_nodes_in_group("heals").size()
+		game._on_enemy_died(Vector2(2000, float(i) * 50.0), 1, 0)
+		if game.get_tree().get_nodes_in_group("heals").size() > before:
+			drops += 1
+		if game.get_tree().get_nodes_in_group("heals").size() >= Balance.HEAL_LOW_HP_FIELD:
+			break
+	check(drops == Balance.HEAL_LOW_HP_FIELD, "low HP fills the field up to the cap, got %d" % drops)
+	var capped := 0
+	for i in 2000:
+		var before: int = game.get_tree().get_nodes_in_group("heals").size()
+		game._on_enemy_died(Vector2(3000, float(i) * 50.0), 1, 0)
+		if game.get_tree().get_nodes_in_group("heals").size() > before:
+			capped += 1
+	var base := 2000.0 * Balance.HEAL_DROP_PER_XP
+	check(float(capped) < base * 2.0, "past the cap kits drop near the base rate (%d drops, base ~%d)" % [capped, int(base)])
+	game.free()
+
+
+# --- Boss (T-20261212-003) ---
+
+func _boss_game():
+	var game = _new_game()
+	game.elapsed = Balance.TIME_LIMIT
+	game._spawn_boss()
+	var boss = game.boss
+	boss.global_position = game.player.global_position + Vector2(0, -Balance.BOSS_KEEP_DISTANCE)
+	return game
+
+
+func _finish_entry(game) -> void:
+	game.boss._stage_time = Balance.BOSS_ENTER_TIME
+	game.boss._physics_process(DT)
+
+
+func test_boss_enters_guarded_then_opens_its_pods() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	check(boss.pods.size() == Balance.BOSS_POD_COUNT, "the boss has %d pods" % Balance.BOSS_POD_COUNT)
+	for pod in boss.pods:
+		check(not pod.is_in_group("enemies"), "pods cannot be targeted while the boss enters")
+	_finish_entry(game)
+	check(boss.stage == boss.Stage.ARMOR, "after its entry the boss fights in armour")
+	for pod in boss.pods:
+		check(pod.is_in_group("enemies"), "pods are targets once the fight starts")
+	check(not boss.core.is_in_group("enemies") and boss.core.is_in_group("boss_parts"), "the armoured core is a body, not a target")
+	var hp: int = boss.core.hp
+	boss.core.take_damage(500, Vector2.ZERO)
+	check(boss.core.hp == hp and boss.core.alive, "the armoured core takes no damage")
+	game.free()
+
+
+func test_breaking_every_pod_transforms_the_core() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	_finish_entry(game)
+	var score: int = game.score
+	for i in boss.pods.size():
+		check(boss.stage == boss.Stage.ARMOR, "the boss stays armoured while a pod remains")
+		boss.pods[i].take_damage(Balance.BOSS_POD_HP, Vector2.ZERO)
+	check(game.score == score + Balance.BOSS_POD_COUNT * Balance.BOSS_PART_SCORE, "each broken pod scores BOSS_PART_SCORE")
+	check(boss.live_pods().is_empty() and boss.stage == boss.Stage.TRANSFORM, "with no pods left the core transforms")
+	check(boss.core.spiky and boss.core.guarded, "the core changes form and stays shielded while it transforms")
+	boss._stage_time = Balance.BOSS_TRANSFORM_TIME
+	boss._physics_process(DT)
+	check(boss.stage == boss.Stage.CORE and not boss.core.guarded and boss.core.is_in_group("enemies"), "after transforming the core is open to attack")
+	boss.core.take_damage(Balance.BOSS_CORE_HP, Vector2.ZERO)
+	check(game.phase == game.Phase.GAME_OVER and game.cleared, "breaking the core clears the run")
+	game.free()
+
+
+func test_boss_health_bar_tracks_every_part() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	_finish_entry(game)
+	check(is_equal_approx(boss.health_ratio(), 1.0), "a fresh boss is at full health")
+	boss.pods[0].take_damage(Balance.BOSS_POD_HP, Vector2.ZERO)
+	var total := float(Balance.BOSS_POD_HP * Balance.BOSS_POD_COUNT + Balance.BOSS_CORE_HP)
+	check(is_equal_approx(boss.health_ratio(), 1.0 - float(Balance.BOSS_POD_HP) / total), "a broken pod takes its share off the bar")
+	game.free()
+
+
+func test_boss_parts_are_found_by_queries_but_never_pushed_or_leashed() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	_finish_entry(game)
+	var core = boss.core
+	# The core is wider than ENEMY_MAX_RADIUS, so the grid alone could miss it at its edge.
+	var edge: Vector2 = core.global_position + Vector2(Balance.BOSS_CORE_RADIUS + 2.0, 0.0)
+	check(game.query_enemies(edge, 4.0).has(core), "a query at the core's edge finds it")
+	var tri = _spawn(game, "tri", core.global_position)
+	var before: Vector2 = core.global_position
+	game._separate_enemies()
+	check(core.global_position == before, "crowd separation never shoves the boss")
+	boss.global_position = game.player.global_position + Vector2(2000, 0)
+	var far: Vector2 = boss.pods[0].global_position
+	game.spawner.leash_enemies()
+	check(boss.pods[0].global_position == far, "the leash never teleports a boss part")
+	tri.queue_free()
+	game.free()
+
+
+func test_boss_parts_shrug_off_crowd_control() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	_finish_entry(game)
+	var pod = boss.pods[0]
+	var at: Vector2 = pod.position
+	pod.pull(Vector2.RIGHT, 50.0)
+	pod.apply_stun(2.0)
+	pod.apply_slow(0.1, 2.0)
+	check(pod.position == at and not pod.is_stunned(), "pulls, stuns and slows do not move or hold a pod")
+	pod.apply_burn(10, 1.0)
+	var hp: int = pod.hp
+	for i in 40:
+		pod._physics_process(DT)
+	check(pod.hp < hp, "a burn still hurts a pod")
+	game.free()
+
+
+func test_boss_fight_keeps_a_thin_stream_of_enemies() -> void:
+	var game = _boss_game()
+	game.spawner.trickle_cd = 0.0
+	game.spawner.ring_cd = 0.0
+	for i in 600:
+		game.spawner.update(DT)
+	var count: int = game._enemy_count() - game.get_tree().get_nodes_in_group("boss_parts").filter(func(n): return n.is_in_group("enemies")).size()
+	check(count > 0, "small packs keep coming during the boss fight")
+	check(game._enemy_count() <= Balance.BOSS_ENEMY_CAP, "the boss fight caps the horde at BOSS_ENEMY_CAP, got %d" % game._enemy_count())
+	game.free()
+
+
+func test_spawn_density_floor_sits_above_toughness_floor() -> void:
+	check(Balance.spawn_density(120.0, 0) > Balance.spawn_pressure(120.0, 0), "numbers keep a higher clock floor than kinds and toughness")
+	check(Balance.spawn_density(0.0, 30000) > 0.0 and Balance.spawn_pressure(0.0, 30000) > 0.0, "score raises both")
+
+
+func test_falling_to_the_boss_still_reads_as_reaching_it() -> void:
+	ScoreStore.persist = false
+	var game = _new_game()
+	game.elapsed = Balance.TIME_LIMIT
+	game._spawn_boss()
+	game.boss_time = 20.0
+	game.player.take_hit(9999)
+	var title: String = game.game_over_layer.get_node("Root/Title").text
+	check(title == game.tr("ボス到達"), "a death in the boss fight is titled as reaching the boss, got %s" % title)
+	check(not game.cleared and float(game.scores.records[0]["time"]) >= Balance.TIME_LIMIT, "the record keeps a time past the round clock")
+	game.free()
+	var early = _new_game()
+	early.elapsed = 50.0
+	early.player.take_hit(9999)
+	check(early.game_over_layer.get_node("Root/Title").text == early.tr("ゲームオーバー"), "an early death is a plain game over")
+	early.free()
+
+
+func test_toughness_presets_order_from_hard_to_easy() -> void:
+	var keep := Balance.tough_preset
+	var values: Array[float] = []
+	for i in Balance.TOUGH_PRESETS.size():
+		Balance.tough_preset = i
+		values.append(Balance.spawn_pressure(200.0, 50000))
+	Balance.tough_preset = keep
+	check(values[0] > values[1] and values[1] > values[2], "presets run from hard to easy, got %s" % [values])
+	check(Balance.TOUGH_PRESET_NAMES.size() == Balance.TOUGH_PRESETS.size(), "every preset has a name")
+
+
+func test_waves_come_and_go() -> void:
+	check(not Balance.in_wave(Balance.WAVES[0] - 1.0) and Balance.in_wave(Balance.WAVES[0] + 1.0), "a wave starts at its time")
+	check(not Balance.in_wave(Balance.WAVES[0] + Balance.WAVE_TIME + 0.1), "a wave ends after WAVE_TIME")
+	check(Balance.WAVES.back() + Balance.WAVE_TIME <= Balance.TIME_LIMIT, "every wave ends before the boss")
+	var game = _new_game()
+	game.elapsed = Balance.WAVES[0] + 0.5
+	game.spawner.ring_cd = 100.0
+	game.spawner.update(DT)
+	check(game.spawner.ring_cd <= Balance.ring_interval(Balance.spawn_density(game.elapsed, game.score)), "a wave opens with a ring at once")
 	game.free()

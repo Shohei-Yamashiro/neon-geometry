@@ -29,7 +29,7 @@ param(
     [double]$MaxFrameMs = 8.0,
     [string[]]$Policies = @("casual", "kite", "idle"),
     [int[]]$Seeds = @(1, 2, 3),
-    [int]$BotSeconds = 200,
+    [int]$BotSeconds = 420,
     [int]$TimeoutSec = 300,
     [string]$LogDir = (Join-Path ([IO.Path]::GetTempPath()) "testgame_tests")
 )

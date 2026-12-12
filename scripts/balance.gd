@@ -7,12 +7,59 @@ const CONTACT_STACK := 3
 const BULLET_SPEED := 560.0
 const BASE_MAGNET := 140.0
 
-# --- Round: fixed length, scored ---
-const TIME_LIMIT := 180.0
+# --- Round: survive TIME_LIMIT, then the boss arrives; beating it clears the run ---
+const TIME_LIMIT := 240.0
 const LAST_SPURT := 30.0
-const LAST_SPURT_SPAWN := 0.65
+const LAST_SPURT_SPAWN := 1.0
 const CLEAR_BONUS := 3000
 const HP_BONUS_PER_POINT := 20
+# Beating the boss: a flat bonus, plus points for every second under BOSS_PAR_TIME.
+const BOSS_BONUS := 5000
+const BOSS_PAR_TIME := 120.0
+const BOSS_TIME_BONUS_PER_SEC := 50
+# Each armour pod broken off the boss.
+const BOSS_PART_SCORE := 500
+
+# --- Boss: fixed strength. Four armour pods guard the core; once they are gone the core transforms and fights alone ---
+const BOSS_POD_COUNT := 4
+const BOSS_POD_HP := 2200
+const BOSS_CORE_HP := 5500
+const BOSS_POD_RADIUS := 32.0
+const BOSS_CORE_RADIUS := 60.0
+# Distance from the core's centre to each pod's, and how fast the ring of pods turns (rad/s).
+const BOSS_POD_ORBIT := 104.0
+const BOSS_POD_SPIN := 0.45
+const BOSS_ENTER_TIME := 2.0
+const BOSS_TRANSFORM_TIME := 1.4
+const BOSS_SPEED := 60.0
+const BOSS_CORE_SPEED := 70.0
+# The boss hangs about this far from the player, drifting sideways; past BOSS_CATCH_UP it hurries back.
+const BOSS_KEEP_DISTANCE := 250.0
+const BOSS_CORE_KEEP_DISTANCE := 170.0
+const BOSS_DRIFT := 35.0
+const BOSS_CATCH_UP := 750.0
+const BOSS_CONTACT_DAMAGE := 30
+const BOSS_POD_CONTACT_DAMAGE := 14
+const BOSS_SHOT_DAMAGE := 20
+# Armour stage: the pods take turns firing a fan of three at the player.
+const BOSS_POD_SHOT_INTERVAL := 1.8
+const BOSS_POD_FAN := 5
+# Boss shots fly faster than the horde's (SHOT_SPEED), so its attacks have to be dodged, not just walked away from.
+const BOSS_SHOT_SPEED := 270.0
+# Kits drop at this share of their usual rate during the fight, so it is won on the build, not on repairs.
+const BOSS_HEAL_SHARE := 0.3
+# Core stage: a ring of shots, and a telegraphed charge.
+const BOSS_RING_INTERVAL := 2.6
+const BOSS_RING_SHOTS := 22
+# Between rings the core also fires an aimed fan of five.
+const BOSS_CORE_FAN_INTERVAL := 1.6
+const BOSS_DASH_INTERVAL := 5.0
+const BOSS_DASH_WINDUP := 0.9
+const BOSS_DASH_SPEED := 760.0
+const BOSS_DASH_OVERSHOOT := 220.0
+# XP dropped by each pod and by the core.
+const BOSS_POD_XP := 20
+const BOSS_CORE_XP := 60
 # Level-ups after everything is maxed: heal if hurt, otherwise this many points.
 const OVERFLOW_SCORE := 500
 
@@ -29,6 +76,11 @@ const HEAL_MAX_ON_FIELD := 30
 const HEAL_PICKUP := 8
 # Points for a kit picked up at full HP.
 const HEAL_SCORE := 50
+# Below this share of max HP kits drop more often, up to HEAL_LOW_HP_MULT times at 0 HP. The extra chance stops
+# while HEAL_LOW_HP_FIELD kits already lie around, so a struggling run is helped without being flooded.
+const HEAL_LOW_HP_START := 0.6
+const HEAL_LOW_HP_MULT := 6.0
+const HEAL_LOW_HP_FIELD := 4
 
 # "stats" entries are [key, level-up text, short label for the library table].
 
@@ -488,10 +540,10 @@ const FLANK_NEAR := 140.0
 const FLANK_FAR := 360.0
 const ENEMY_BASE_HP := 10.0
 const ENEMY_HP_GRACE := 30.0
-const ENEMY_HP_RAMP := 50.0
-const ENEMY_HP_LATE := 200.0
+const ENEMY_HP_RAMP := 70.0
+const ENEMY_HP_LATE := 240.0
 const ENEMY_BASE_SPEED := 90.0
-const ENEMY_SPEED_RAMP := 0.4
+const ENEMY_SPEED_RAMP := 0.3
 const ENEMY_MAX_SPEED := 250.0
 const ENEMY_CAP := 220
 # The largest "radius" in ENEMY_KINDS. Anything that looks enemies up in the grid searches this much wider
@@ -502,7 +554,7 @@ const ENEMY_MAX_RADIUS := 23.0
 const ENEMY_GRID_SLACK := 17.0
 const ENEMY_QUERY_MARGIN := ENEMY_MAX_RADIUS + ENEMY_GRID_SLACK
 # Scales every contact and shot hit; tuned together with heal drops so HP swings rather than drains.
-const ENEMY_DAMAGE_MULT := 0.85
+const ENEMY_DAMAGE_MULT := 0.75
 const KNOCKBACK := 14.0
 
 
@@ -516,6 +568,7 @@ static func enemy_speed(t: float) -> float:
 
 
 # Rings skip the special behaviours so a full circle of shooters never appears at once.
+# `t` is the spawn pressure (spawn_pressure), which equals the clock for a typical run.
 static func pick_enemy_kind(t: float, allow_special := true) -> String:
 	var weights := {
 		"penta": clampf((t - 35.0) / 70.0, 0.0, 0.3),
@@ -537,21 +590,71 @@ static func pick_enemy_kind(t: float, allow_special := true) -> String:
 	return "tri"
 
 
+static func heal_drop_mult(hp: int, max_hp: int) -> float:
+	var ratio := float(hp) / float(maxi(1, max_hp))
+	if ratio >= HEAL_LOW_HP_START:
+		return 1.0
+	return lerpf(HEAL_LOW_HP_MULT, 1.0, ratio / HEAL_LOW_HP_START)
+
+
 # --- Spawning ---
-static func trickle_interval(t: float) -> float:
-	return maxf(0.22, 0.6 - t * 0.0025)
+# How many enemies come is set by "pressure", in seconds: a floor from the clock plus a share earned by score.
+# A weak build kills slowly, scores little and so meets a thinner horde; a strong one draws a thicker crowd.
+# Pressure also decides which kinds join and how tough each one is (HP, speed, contact damage), so a weak build
+# meets a milder horde and a strong one a fiercer crowd. For a typical run pressure tracks the clock.
+# Toughness presets for play-testing the run (pause screen, keys 1-3): [clock share, score cap].
+# 0 leans toward the first prototype (harder), 2 toward the third (easier). Remove the switch before release.
+const TOUGH_PRESETS := [[0.45, 130.0], [0.38, 100.0], [0.3, 60.0]]
+const TOUGH_PRESET_NAMES := ["1版目寄り（きびしめ）", "中間", "3版目寄り（やさしめ）"]
+static var tough_preset := 1
+# How many come (packs and rings) uses a higher clock floor than which kinds and how tough: a weak build was
+# undone by chargers, shooters and tougher bodies, not by numbers, and a thin early horde had the player
+# hunting for enemies (owner, 2026-12-12).
+const DENSITY_TIME_SHARE := 0.6
+const SCORE_PER_SPAWN_SECOND := 750.0
+const SCORE_SPAWN_MAX := 130.0
+# Surges: at these times (s) enemies pour in for WAVE_TIME seconds, then the field calms down again,
+# so the run alternates between a squeeze and a rampage instead of one flat climb.
+const WAVES := [90.0, 180.0]
+const WAVE_TIME := 30.0
+const WAVE_TRICKLE := 0.55
+const WAVE_RING := 0.45
+# While the boss is out the edge packs keep coming at this share of their rate, and rings stop.
+const BOSS_TRICKLE_SHARE := 0.3
+const BOSS_ENEMY_CAP := 90
 
 
-static func trickle_pack(t: float) -> int:
-	return 1 + randi() % (3 + mini(3, int(t / 45.0)))
+static func spawn_pressure(t: float, score: int) -> float:
+	var preset: Array = TOUGH_PRESETS[tough_preset]
+	return t * float(preset[0]) + minf(float(preset[1]), float(score) / SCORE_PER_SPAWN_SECOND)
 
 
-static func ring_interval(t: float) -> float:
-	return maxf(4.5, 8.0 - t * 0.02)
+static func in_wave(t: float) -> bool:
+	for start: float in WAVES:
+		if t >= start and t < start + WAVE_TIME:
+			return true
+	return false
 
 
-static func ring_count(t: float) -> int:
-	return mini(48, 14 + int(t * 0.15))
+# The pressure that sets how many enemies come: the same score share on a higher clock floor.
+static func spawn_density(t: float, score: int) -> float:
+	return t * DENSITY_TIME_SHARE + minf(SCORE_SPAWN_MAX, float(score) / SCORE_PER_SPAWN_SECOND)
+
+
+static func trickle_interval(p: float) -> float:
+	return maxf(0.16, 0.6 - p * 0.0025)
+
+
+static func trickle_pack(p: float) -> int:
+	return 1 + randi() % (3 + mini(4, int(p / 45.0)))
+
+
+static func ring_interval(p: float) -> float:
+	return maxf(4.0, 8.0 - p * 0.02)
+
+
+static func ring_count(p: float) -> int:
+	return mini(56, 14 + int(p * 0.15))
 
 
 static func xp_to_next(level: int) -> int:

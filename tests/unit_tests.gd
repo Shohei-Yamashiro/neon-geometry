@@ -2567,6 +2567,19 @@ func test_boss_outlines_triangulate() -> void:
 	part.free()
 
 
+# The edge mark for a boss off screen: none while it is well inside, on the inner edge pointing at it otherwise.
+func test_boss_mark_points_at_an_offscreen_boss() -> void:
+	var Hud = load("res://scripts/ui/hud.gd")
+	var centre := Vector2(640.0, 404.0)
+	check(Hud.boss_mark_place(Vector2(800.0, 400.0), centre) == null, "no mark while the boss is on screen")
+	var right: Array = Hud.boss_mark_place(Vector2(2000.0, 404.0), centre)
+	check(is_equal_approx(right[0].x, 1280.0 - Hud.BOSS_MARK_MARGIN) and is_equal_approx(right[0].y, 404.0), "a boss far right puts the mark on the right edge, level with it")
+	check(right[1].dot(Vector2.RIGHT) > 0.99, "the mark points at the boss")
+	var up: Array = Hud.boss_mark_place(Vector2(640.0, -500.0), centre)
+	check(up[0].y >= Hud.BOSS_MARK_FIELD.position.y, "a boss above stays under the top band")
+	check(Hud.boss_mark_place(Vector2(1270.0, 404.0), centre) != null, "a boss right at the edge already gets a mark")
+
+
 # Enemies launched by the armoured boss swing round to the far side of the player instead of coming straight in.
 func test_boss_sortie_flanks_the_player() -> void:
 	var game = _boss_game()

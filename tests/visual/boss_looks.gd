@@ -3,7 +3,8 @@ extends SceneTree
 # Look trials of the boss side by side (T-20261213-001): the armoured boss launching enemies, one pod broken,
 # the change of form, and the bare core darting about. Only the boss and the enemies it launches are kept on
 # screen so the shapes read; the player has no weapon, cannot die and stands still, and the pods are broken by script.
-# Usage: godot --path <project> --fixed-fps 60 -s res://tests/visual/boss_looks.gd -- <AB|A|B|C> <out_dir>
+# Usage: godot --path <project> --fixed-fps 60 -s res://tests/visual/boss_looks.gd -- <AB|A|B|C> <out_dir> [mark]
+# With `mark` the boss starts off screen and one full-screen shot shows the edge mark pointing at it.
 
 var game
 var frame := 0
@@ -46,7 +47,17 @@ func _process(_delta: float) -> bool:
 	if boss != null and is_instance_valid(boss):
 		if not _placed:
 			boss.global_position = game.player.global_position + Vector2(290, 30)
+			if OS.get_cmdline_user_args().size() > 2 and OS.get_cmdline_user_args()[2] == "mark":
+				# Off screen to the lower right, to see the edge mark.
+				boss.global_position = game.player.global_position + Vector2(1300, 500)
 			_placed = true
+		if OS.get_cmdline_user_args().size() > 2 and OS.get_cmdline_user_args()[2] == "mark":
+			if t >= 0.5:
+				var image: Image = root.get_viewport().get_texture().get_image()
+				image.save_png(out_dir.path_join("5_mark.png"))
+				print("SHOT mark")
+				return true
+			return false
 		if boss.stage == boss.Stage.ARMOR and boss._sortie_cd < 0.12 and t > 3.0:
 			_shot("0_hatch")
 		if t >= 6.3:

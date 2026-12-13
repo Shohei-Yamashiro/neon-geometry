@@ -28,6 +28,9 @@ var _mote_cd := 0.0
 var _wing_dir := Vector2.DOWN
 var _sweep_delay := 0.0
 var _sweep_t := -1.0
+# The direction the sweep set off in. The swing, its hits and the crescent stay on it, so turning
+# mid-sweep no longer drags the closed wings round with the nose (owner, 2026-12-13).
+var _sweep_dir := Vector2.DOWN
 
 
 func _ready() -> void:
@@ -87,6 +90,7 @@ func _physics_process(delta: float) -> void:
 func _start_sweep() -> void:
 	Audio.sfx("swoosh")
 	_sweep_t = 0.0
+	_sweep_dir = _wing_dir
 
 
 func _update_sweep(delta: float) -> void:
@@ -97,10 +101,10 @@ func _update_sweep(delta: float) -> void:
 	var damage := int(round(float(damage_of(stat("damage"))) * Balance.WINGS_SWEEP_RATIO))
 	var reach := _reach() * Balance.WINGS_SWEEP_REACH
 	if before < SWEEP_HIT_AT and _sweep_t >= SWEEP_HIT_AT:
-		_hit_cone(damage, SWEEP_KNOCK, -_wing_dir, reach)
+		_hit_cone(damage, SWEEP_KNOCK, -_sweep_dir, reach)
 	if before < SWEEP_CROSS_AT and _sweep_t >= SWEEP_CROSS_AT:
 		var cross := maxi(1, int(round(float(damage) * Balance.WINGS_CROSS_RATIO)))
-		_hit_cone(cross, SWEEP_KNOCK * 0.5, -_wing_dir, reach, SWEEP_CROSS_CONE)
+		_hit_cone(cross, SWEEP_KNOCK * 0.5, -_sweep_dir, reach, SWEEP_CROSS_CONE)
 	if _sweep_t >= SWEEP_TIME:
 		_sweep_t = -1.0
 
@@ -155,11 +159,13 @@ func _feathers() -> Array:
 	var swing := _sweep_amount()
 	var length := _reach() * 1.08 * _deploy * lerpf(1.0, Balance.WINGS_SWEEP_REACH, swing)
 	var open := lerpf(0.35, 1.0, _deploy)
+	# Swung forward, the wings hold the sweep's direction; folding back, they rejoin the nose.
+	var base_angle := lerp_angle(_wing_dir.angle(), _sweep_dir.angle(), swing)
 	for side in [-1.0, 1.0]:
 		for i in _feather_count():
 			var behind: float = WING_ANGLES[i] * open + 0.06 * sin(_time * 5.0 + float(i) * 1.3)
 			var ahead := PI - (SWEEP_FRONT + SWEEP_FRONT_STEP * float(i))
-			var angle: float = _wing_dir.angle() + side * lerpf(behind, ahead, swing)
+			var angle: float = base_angle + side * lerpf(behind, ahead, swing)
 			var reach: float = length * WING_LENGTHS[i] * (1.0 + 0.07 * sin(_time * 7.0 + float(i) * 1.7 + side))
 			result.append(_feather(Vector2.from_angle(angle), reach, i))
 	return result
@@ -173,14 +179,35 @@ func _draw() -> void:
 		_draw_feathers(_feathers(), _deploy * pulse * glow, _deploy * glow)
 	if _sweep_t >= SWEEP_HIT_AT:
 		var fade := 1.0 - smoothstep(SWEEP_HIT_AT, SWEEP_TIME, _sweep_t)
-		# A crescent left in front where the wings closed.
-		var center := player.global_position
-		var arc := Palette.hdr(Color(0.75, 1.0, 0.95), 1.6)
-		arc.a = 0.6 * fade
+		# A crescent left in front where the wings closed. Soft across its width and faded at both ends,
+		# so it reads as light rather than a drawn line (owner, 2026-12-13).
 		var r := _reach() * Balance.WINGS_SWEEP_REACH * 0.92
-		var a := (-_wing_dir).angle()
-		draw_arc(center, r, a - Balance.WINGS_CONE, a + Balance.WINGS_CONE, 32, arc, 6.0 * fade + 1.0, true)
+		var width := 14.0 * fade + 4.0
+		_draw_soft_arc(player.global_position, r, (-_sweep_dir).angle(), Balance.WINGS_CONE, width, 0.45 * fade)
 
+
+func _draw_soft_arc(center: Vector2, radius: float, mid: float, half_angle: float, width: float, alpha: float) -> void:
+	const SEGMENTS := 28
+	var lit := Palette.hdr(Color(0.75, 1.0, 0.95), 1.6)
+	for i in SEGMENTS:
+		var t0 := float(i) / SEGMENTS
+		var t1 := float(i + 1) / SEGMENTS
+		var d0 := Vector2.from_angle(mid + lerpf(-half_angle, half_angle, t0))
+		var d1 := Vector2.from_angle(mid + lerpf(-half_angle, half_angle, t1))
+		var c0 := lit
+		c0.a = alpha * sin(PI * t0)
+		var c1 := lit
+		c1.a = alpha * sin(PI * t1)
+		var e0 := c0
+		e0.a = 0.0
+		var e1 := c1
+		e1.a = 0.0
+		var inner := radius - width * 0.5
+		var outer := radius + width * 0.5
+		draw_polygon(PackedVector2Array([center + d0 * inner, center + d1 * inner, center + d1 * radius, center + d0 * radius]),
+			PackedColorArray([e0, e1, c1, c0]))
+		draw_polygon(PackedVector2Array([center + d0 * radius, center + d1 * radius, center + d1 * outer, center + d0 * outer]),
+			PackedColorArray([c0, c1, e1, e0]))
 
 func _draw_feathers(feathers: Array, mid_alpha: float, root_alpha: float) -> void:
 	var root := Palette.hdr(Palette.NOVA, 1.3)

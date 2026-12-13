@@ -493,6 +493,19 @@ func test_camera_trauma_caps_and_decays() -> void:
 	camera.free()
 
 
+func test_minor_shakes_stay_small_and_never_cut_a_big_one() -> void:
+	var camera := CameraRig.new()
+	root.add_child(camera)
+	for i in 40:
+		camera.add_minor_trauma(0.05)
+	check(is_equal_approx(camera.trauma, CameraRig.MINOR_SHAKE_CAP), "many kills at once stay at the minor cap, got %.2f" % camera.trauma)
+	camera.add_trauma(0.45)
+	var hit := camera.trauma
+	camera.add_minor_trauma(0.05)
+	check(camera.trauma == hit, "a minor shake never lowers a hit's shake")
+	camera.free()
+
+
 func test_camera_leads_and_holds_when_stopped() -> void:
 	var camera := CameraRig.new()
 	var target := Node2D.new()
@@ -2026,6 +2039,41 @@ func test_wings_strike_behind_and_sweep_forward_from_the_milestone() -> void:
 	var sweep := int(round(float(damage) * Balance.WINGS_SWEEP_RATIO))
 	var cross: int = maxi(1, int(round(float(sweep) * Balance.WINGS_CROSS_RATIO)))
 	check(ahead.hp == 100000 - sweep - cross, "the milestone sweeps forward and the crossing wings strike dead ahead again, dealt %d" % (100000 - ahead.hp))
+	game.free()
+
+
+func test_turning_mid_sweep_keeps_the_closed_wings_where_they_swept() -> void:
+	var game = _new_game()
+	game.player.facing = Vector2.RIGHT
+	game._add_weapon("wings")
+	var wings = game.weapons["wings"]
+	wings.level = Balance.MILESTONE_STAGE
+	wings._deploy = 1.0
+	wings._wing_dir = -game.player.facing
+	wings._start_sweep()
+	wings._sweep_t = wings.SWEEP_HOLD - 0.01
+	game.player.facing = Vector2.LEFT
+	wings._wing_dir = -game.player.facing
+	# Closed in front, the inner feather tips still point the way the sweep went (right), not the new nose.
+	var tips_x := 0.0
+	for feather in wings._feathers():
+		tips_x += (feather[2] - game.player.global_position).x
+	check(tips_x > 0.0, "turning mid-sweep should not drag the closed wings round, tip sum %.1f" % tips_x)
+	wings._sweep_t = -1.0
+	for feather in wings._feathers():
+		check((feather[2] - game.player.global_position).x > 0.0, "after the sweep the wings sit behind the new nose")
+	game.free()
+
+
+func test_a_hit_tints_and_shakes_the_top_band() -> void:
+	var game = _new_game()
+	var hud = game.hud_layer
+	check(hud.hurt_strength() == 0.0, "no tint before a hit")
+	game._on_player_hurt(10)
+	check(hud.hurt_strength() > 0.9, "a hit lights the band at once")
+	for i in 40:
+		hud._process(DT)
+	check(hud.hurt_strength() == 0.0, "the tint fades within HURT_TIME")
 	game.free()
 
 

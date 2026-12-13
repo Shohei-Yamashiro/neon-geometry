@@ -4,7 +4,7 @@ extends "res://scripts/weapons/weapon.gd"
 # Lv3 marks a second group, the special marks three and stuns what it hits.
 
 const KNOCK := 12.0
-const PILLAR_SHOW := 0.5
+const PILLAR_SHOW := 0.38
 const PILLAR_HEIGHT := 900.0
 
 var _cd := 1.2
@@ -73,7 +73,7 @@ func land(at: Vector2, radius: float) -> void:
 		fx.ring(at, Palette.hdr(Palette.STRIKE, 1.8), radius, 0.3)
 		fx.burst(at, Palette.hdr(Palette.STRIKE.lerp(Color.WHITE, 0.4), 1.6), 14, 380.0)
 	if game != null and game.camera != null:
-		game.camera.add_trauma(0.12)
+		game.camera.add_minor_trauma(0.12)
 
 
 func _draw() -> void:
@@ -101,21 +101,23 @@ func _draw() -> void:
 			guide.a = 0.15 + 0.25 * t
 			SoftDraw.beam(self, at, at + Vector2(0, -PILLAR_HEIGHT), 2.0 + 5.0 * t, guide, 0.0, 0.5)
 			continue
-		# Landed: brightest on the frame of impact, then the pillar thins and fades out upward.
+		# Landed: brightest on the frame of impact, then the pillar thins and fades out upward. The glow strength
+		# fades with the alpha: HDR colours above the glow threshold keep blooming at low alpha, so fading the
+		# alpha alone left a bright pillar that vanished all at once (owner, 2026-12-13).
 		var s := clampf((age - Balance.STRIKE_DELAY) / PILLAR_SHOW, 0.0, 1.0)
-		var fade := pow(1.0 - s, 1.5)
+		var fade := pow(1.0 - s, 2.0)
 		var thin := 1.0 - 0.85 * s
 		var top := at + Vector2(0, -PILLAR_HEIGHT)
-		var glow := Palette.hdr(Palette.STRIKE, 1.2)
+		var glow := Palette.hdr(Palette.STRIKE, 0.6 + 0.6 * fade)
 		glow.a = 0.5 * fade
 		SoftDraw.beam(self, at, top, r * 0.9 * thin, glow, 0.0, 0.3 + 0.6 * s)
-		var body := Palette.hdr(Palette.STRIKE, 2.0)
+		var body := Palette.hdr(Palette.STRIKE, 0.7 + 1.3 * fade)
 		body.a = 0.9 * fade
 		SoftDraw.beam(self, at, top, r * 0.4 * thin, body, 0.0, 0.3 + 0.6 * s)
-		var core := Palette.hdr(Palette.STRIKE.lerp(Color.WHITE, 0.6), 2.6)
+		var core := Palette.hdr(Palette.STRIKE.lerp(Color.WHITE, 0.6), 0.8 + 1.8 * fade)
 		core.a = fade
 		SoftDraw.beam(self, at, top, r * 0.14 * thin, core, 0.0, 0.3 + 0.6 * s)
 		# A pool of light hides where the pillar meets the ground.
-		var pool := Palette.hdr(Palette.STRIKE.lerp(Color.WHITE, 0.3), 2.0)
+		var pool := Palette.hdr(Palette.STRIKE.lerp(Color.WHITE, 0.3), 0.7 + 1.3 * fade)
 		pool.a = 0.8 * fade
 		SoftDraw.glow(self, at, r * (0.7 + 0.5 * s), pool)

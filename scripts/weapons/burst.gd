@@ -160,7 +160,7 @@ func fire(dir: Vector2, power: float) -> void:
 	shots.append({"from": origin, "dir": dir, "reach": far, "cone": half, "age": 0.0, "power": power,
 		"damage": damage, "hit": {}, "pellets": pellets})
 	if game != null and game.camera != null:
-		game.camera.add_trauma(0.15 * minf(power, 2.0))
+		game.camera.add_minor_trauma(0.15 * minf(power, 2.0))
 
 
 func _draw() -> void:

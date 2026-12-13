@@ -7,6 +7,9 @@ const LOOK_SMOOTH_MOVING := 0.7
 const LOOK_SMOOTH_STOPPING := 0.4
 const SHAKE_MAX := 9.0
 const SHAKE_DECAY := 2.2
+## Small, frequent shakes (kills, strikes, bursts) never push trauma past this. A strong late build kills
+## so often that they used to stack into constant shaking (owner, 2026-12-13).
+const MINOR_SHAKE_CAP := 0.22
 ## The HUD band covers the top 88 px, so the camera aims half that much above the ship: the ship then
 ## sits in the middle of the part of the screen that is left (T-20261209-003).
 const HUD_SHIFT := Vector2(0.0, -44.0)
@@ -23,6 +26,11 @@ func _init() -> void:
 
 func add_trauma(amount: float) -> void:
 	trauma = minf(1.0, trauma + amount)
+
+
+# Adds trauma without pushing it past MINOR_SHAKE_CAP; never lowers trauma a big hit already added.
+func add_minor_trauma(amount: float) -> void:
+	trauma = maxf(trauma, minf(MINOR_SHAKE_CAP, trauma + amount))
 
 
 func update_shake(delta: float) -> void:

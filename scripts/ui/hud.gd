@@ -10,11 +10,19 @@ const TEXT_COLOR := Color(0.96, 0.97, 0.98)
 const BOSS_BAR_RECT := Rect2(390.0, 98.0, 500.0, 8.0)
 const BOSS_COLOR := Color(1.0, 0.2, 0.35)
 const WARNING_TIME := 2.5
+# Taking a hit tints the top band red and shakes it, so a hit is noticed even mid-swarm (owner, 2026-12-13).
+const HURT_TIME := 0.5
+const HURT_TINT := Color(1.0, 0.12, 0.18, 0.38)
+const HURT_SHAKE := Vector2(7.0, 4.0)
 
 var _time_color := Color(0, 0, 0, 0)
 var _boss_bar: Control
 var _boss_ratio := 1.0
 var _warning: Label
+var _hurt := 0.0
+var _hurt_tint: Control
+# Its own generator: the global one drives spawns, and the band's shake must not change the run.
+var _shake_rng := RandomNumberGenerator.new()
 
 @onready var _status: StatusPanel = $Root/Status
 @onready var _time_label: Label = $Root/TimeLabel
@@ -43,6 +51,42 @@ func _ready() -> void:
 	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_warning.visible = false
 	$Root.add_child(_warning)
+	_hurt_tint = Control.new()
+	_hurt_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurt_tint.size = Vector2(1280.0, 120.0)
+	_hurt_tint.visible = false
+	_hurt_tint.draw.connect(_draw_hurt_tint)
+	$Root.add_child(_hurt_tint)
+
+
+func flash_hurt() -> void:
+	_hurt = HURT_TIME
+
+
+func hurt_strength() -> float:
+	var k := clampf(_hurt / HURT_TIME, 0.0, 1.0)
+	return k * k
+
+
+func _process(delta: float) -> void:
+	if _hurt <= 0.0:
+		return
+	_hurt = maxf(0.0, _hurt - delta)
+	var k := hurt_strength()
+	offset = Vector2(_shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.x, _shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.y) * k
+	_hurt_tint.visible = k > 0.0
+	_hurt_tint.queue_redraw()
+
+
+# Over the band, then fading out just below it like the band's own shadow.
+func _draw_hurt_tint() -> void:
+	var tint := HURT_TINT
+	tint.a *= hurt_strength()
+	_hurt_tint.draw_rect(Rect2(0.0, 0.0, 1280.0, 88.0), tint)
+	var clear := tint
+	clear.a = 0.0
+	_hurt_tint.draw_polygon(PackedVector2Array([Vector2(0, 88), Vector2(1280, 88), Vector2(1280, 120), Vector2(0, 120)]),
+		PackedColorArray([tint, tint, clear, clear]))
 
 
 func refresh(game) -> void:

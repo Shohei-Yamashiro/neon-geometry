@@ -23,6 +23,13 @@ var guarded := false
 var color := Palette.ENEMIES[1]
 var sides := 5
 var spiky := false
+# Outline other than a regular polygon: "plate" (an armour plate wrapping the core), "hull" (a stretched
+# polygon), "dart" (a slim arrowhead pointing along +x), "wing" (swept wings pointing along +x). Look trials for the boss design (T-20261213-001).
+var shape := ""
+var plate_orbit := 0.0
+var plate_inner := 0.0
+var plate_outer := 0.0
+var plate_span := 0.0
 var behavior := ""
 var _flash := 0.0
 var _age := 0.0
@@ -126,6 +133,23 @@ func _physics_process(delta: float) -> void:
 
 
 func outline(r: float) -> PackedVector2Array:
+	match shape:
+		"plate":
+			# Five corners in boss space, shifted into the part's own space (the part sits at plate_orbit on +x).
+			var pts := PackedVector2Array()
+			for corner in [[plate_inner, -plate_span], [plate_outer, -plate_span * 0.8], [plate_outer + 12.0, 0.0], [plate_outer, plate_span * 0.8], [plate_inner, plate_span]]:
+				pts.append(Vector2.from_angle(corner[1]) * corner[0] - Vector2(plate_orbit, 0.0))
+			return pts
+		"hull":
+			var hull := Palette.regular_polygon(sides, r, 0.0)
+			for i in hull.size():
+				hull[i] = Vector2(hull[i].x * 1.45, hull[i].y * 0.8)
+			return hull
+		"dart":
+			return PackedVector2Array([Vector2(r * 1.25, 0.0), Vector2(-r * 0.8, r * 0.75), Vector2(-r * 0.8, -r * 0.75)])
+		"wing":
+			# Swept wings: five corners, the hangar booms folded back.
+			return PackedVector2Array([Vector2(r * 1.2, 0.0), Vector2(-r * 0.9, r * 1.05), Vector2(-r * 0.4, r * 0.28), Vector2(-r * 0.4, -r * 0.28), Vector2(-r * 0.9, -r * 1.05)])
 	if not spiky:
 		return Palette.regular_polygon(sides, r, -PI / 2.0)
 	var points := PackedVector2Array()
@@ -145,8 +169,15 @@ func _draw() -> void:
 	var body := outline(radius)
 	draw_colored_polygon(body, fill)
 	draw_polyline(Palette.closed(body), edge, 2.5)
-	var inner := Palette.regular_polygon(sides, radius * 0.45, PI / 2.0)
-	draw_polyline(Palette.closed(inner), Palette.hdr(tint, 1.1), 1.5)
+	if shape == "":
+		var inner := Palette.regular_polygon(sides, radius * 0.45, PI / 2.0)
+		draw_polyline(Palette.closed(inner), Palette.hdr(tint, 1.1), 1.5)
+	elif shape == "dart" or shape == "wing":
+		var core_line := PackedVector2Array([Vector2(radius * 0.55, 0.0), Vector2(-radius * 0.35, radius * 0.3), Vector2(-radius * 0.35, -radius * 0.3)])
+		draw_polyline(Palette.closed(core_line), Palette.hdr(tint, 1.1), 1.5)
+	elif shape == "hull":
+		var inner_hull := Palette.regular_polygon(sides, radius * 0.45, 0.0)
+		draw_polyline(Palette.closed(inner_hull), Palette.hdr(tint, 1.1), 1.5)
 	if guarded:
 		# A faint shell around the guarded core.
 		var shell := Palette.hdr(color, 1.0)
@@ -157,4 +188,7 @@ func _draw() -> void:
 		var left := float(hp) / float(max_hp)
 		var bar := Palette.hdr(tint, 1.3)
 		bar.a = 0.8
-		draw_arc(Vector2.ZERO, radius + 6.0, -PI / 2.0, -PI / 2.0 + TAU * left, 32, bar, 2.0)
+		if shape == "plate":
+			draw_arc(Vector2(-plate_orbit, 0.0), plate_outer + 20.0, -plate_span * 0.8, -plate_span * 0.8 + plate_span * 1.6 * left, 16, bar, 2.0)
+		else:
+			draw_arc(Vector2.ZERO, radius + 6.0, -PI / 2.0, -PI / 2.0 + TAU * left, 32, bar, 2.0)

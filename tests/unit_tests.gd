@@ -2524,12 +2524,54 @@ func test_breaking_every_pod_transforms_the_core() -> void:
 		boss.pods[i].take_damage(Balance.BOSS_POD_HP, Vector2.ZERO)
 	check(game.score == score + Balance.BOSS_POD_COUNT * Balance.BOSS_PART_SCORE, "each broken pod scores BOSS_PART_SCORE")
 	check(boss.live_pods().is_empty() and boss.stage == boss.Stage.TRANSFORM, "with no pods left the core transforms")
-	check(boss.core.spiky and boss.core.guarded, "the core changes form and stays shielded while it transforms")
+	check((boss.core.spiky or boss.core.shape != "") and boss.core.guarded, "the core changes form and stays shielded while it transforms")
 	boss._stage_time = Balance.BOSS_TRANSFORM_TIME
 	boss._physics_process(DT)
 	check(boss.stage == boss.Stage.CORE and not boss.core.guarded and boss.core.is_in_group("enemies"), "after transforming the core is open to attack")
 	boss.core.take_damage(Balance.BOSS_CORE_HP, Vector2.ZERO)
 	check(game.phase == game.Phase.GAME_OVER and game.cleared, "breaking the core clears the run")
+	game.free()
+
+
+# Look trials (T-20261213-001): every look keeps four pods, transforms into its own shape and opens the core.
+func test_every_boss_look_transforms() -> void:
+	var BossScript = load("res://scripts/boss.gd")
+	var before: String = BossScript.look
+	for look in ["A", "B", "C"]:
+		BossScript.look = look
+		var game = _boss_game()
+		var boss = game.boss
+		_finish_entry(game)
+		check(boss.live_pods().size() == Balance.BOSS_POD_COUNT, "look %s starts with every pod" % look)
+		for pod in boss.live_pods():
+			pod.take_damage(Balance.BOSS_POD_HP, Vector2.ZERO)
+		check(boss.stage == boss.Stage.TRANSFORM and (boss.core.spiky or boss.core.shape != ""), "look %s changes form" % look)
+		check(boss.core.sides % 2 == 1, "look %s keeps an odd number of corners" % look)
+		game.free()
+	BossScript.look = before
+
+
+# Enemies launched by the armoured boss swing round to the far side of the player instead of coming straight in.
+func test_boss_sortie_flanks_the_player() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	_finish_entry(game)
+	boss._launch_sortie()
+	var launched: Array = []
+	for enemy in game.get_tree().get_nodes_in_group("enemies"):
+		if enemy.get("_sortie_time") != null and enemy._sortie_time > 0.0:
+			launched.append(enemy)
+	check(launched.size() > 0, "the boss launches enemies")
+	var away: Vector2 = (game.player.global_position - boss.global_position).normalized()
+	for i in int(Balance.BOSS_SORTIE_TIME / DT):
+		for enemy in launched:
+			if is_instance_valid(enemy):
+				enemy._physics_process(DT)
+	var behind := 0
+	for enemy in launched:
+		if is_instance_valid(enemy) and (enemy.global_position - game.player.global_position).normalized().dot(away) > 0.5:
+			behind += 1
+	check(behind * 2 >= launched.size(), "most launched enemies end up on the player's far side from the boss")
 	game.free()
 
 

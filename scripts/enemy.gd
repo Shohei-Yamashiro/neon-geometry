@@ -51,6 +51,11 @@ var shot_interval := Balance.SHOT_INTERVAL
 var shot_damage := Balance.SHOT_DAMAGE
 var shot_count := 1
 var _flank := 0.0
+# Launched by the boss: swings around the player to the side away from the boss, then chases as usual.
+var _sortie_time := 0.0
+var _sortie_side := 1.0
+var _sortie_away := Vector2.ZERO
+var _sortie_reach := 0.0
 var _burn_time := 0.0
 var _burn_tick := 0.0
 var _burn_damage := 0
@@ -193,8 +198,35 @@ func _physics_process(delta: float) -> void:
 			_update_dash(delta, to_player, pace)
 		"shoot":
 			_update_shoot(to_player)
-	if _state == State.CHASE and to_player.length_squared() >= 1.0:
+	if _sortie_time > 0.0:
+		_update_sortie(delta, to_player, pace)
+	elif _state == State.CHASE and to_player.length_squared() >= 1.0:
 		global_position += chase_direction(to_player) * speed * delta * pace
+
+
+# `away` points from the boss through the player; the enemy circles the player (on `side`) until it is there.
+func sortie(away: Vector2, side: float) -> void:
+	_sortie_away = away.normalized()
+	_sortie_side = side
+	_sortie_time = Balance.BOSS_SORTIE_TIME
+	_sortie_reach = Balance.BOSS_SORTIE_REACH
+
+
+func _update_sortie(delta: float, to_player: Vector2, pace: float) -> void:
+	_sortie_time -= delta
+	var from_player := -to_player
+	var r := from_player.length()
+	var angle := from_player.angle()
+	var gap := angle_difference(angle, _sortie_away.angle())
+	if absf(gap) < 0.25 or _sortie_time <= 0.0:
+		_sortie_time = 0.0
+		return
+	var step := Balance.BOSS_SORTIE_SPEED * delta * pace
+	# Turn the shorter way unless the launch picked a side (the two halves of a launch split around the player).
+	var turn := _sortie_side if absf(gap) > PI * 0.6 else signf(gap)
+	angle += turn * step / maxf(r, 60.0)
+	r = move_toward(r, _sortie_reach, step * 0.6)
+	global_position = _player.global_position + Vector2.from_angle(angle) * r
 
 
 # Heads for where the player is about to be, swinging wide while still far off; straight in once close.

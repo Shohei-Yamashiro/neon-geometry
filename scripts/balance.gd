@@ -58,6 +58,18 @@ const BOSS_DASH_WINDUP := 0.9
 const BOSS_DASH_SPEED := 760.0
 const BOSS_DASH_OVERSHOOT := 220.0
 # XP dropped by each pod and by the core.
+# Look trials (T-20261213-001): the armoured boss launches small enemies that swing round to the player's far side.
+const BOSS_SORTIE_INTERVAL := 6.0
+const BOSS_SORTIE_COUNT := 6
+const BOSS_SORTIE_TIME := 3.5
+const BOSS_SORTIE_REACH := 210.0
+const BOSS_SORTIE_SPEED := 300.0
+# Armour is heavy and slow; the bare core is quick and circles the player.
+const BOSS_HEAVY_SPEED := 36.0
+const BOSS_HEAVY_DRIFT := 16.0
+const BOSS_SWIFT_SPEED := 190.0
+const BOSS_SWIFT_ORBIT := 210.0
+const BOSS_SWIFT_DASH_INTERVAL := 3.2
 const BOSS_POD_XP := 20
 const BOSS_CORE_XP := 60
 # Level-ups after everything is maxed: heal if hurt, otherwise this many points.

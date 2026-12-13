@@ -7,6 +7,7 @@ signal library_requested
 signal licenses_requested
 
 const Palette := preload("res://scripts/palette.gd")
+const Balance := preload("res://scripts/balance.gd")
 const ScoreStore := preload("res://scripts/score_store.gd")
 const UiText := preload("res://scripts/ui/ui_text.gd")
 
@@ -53,11 +54,13 @@ func show_ranking(open: bool, records: Array) -> void:
 		var y := 166.0 + float(i) * 40.0
 		var color: Color = MEDAL_COLORS[i] if i < MEDAL_COLORS.size() else Color(0.92, 0.95, 0.98)
 		var cleared_run := bool(entry.get("cleared", false))
+		# A run that lasted past the round clock met the boss, even if it fell there.
+		var reached_boss := not cleared_run and float(entry.get("time", 0.0)) >= Balance.TIME_LIMIT
 		var cells := [
 			["%d" % (i + 1), 330.0, 70.0, HORIZONTAL_ALIGNMENT_CENTER, color],
 			["%d" % int(entry["score"]), 410.0, 190.0, HORIZONTAL_ALIGNMENT_RIGHT, color],
-			["CLEAR" if cleared_run else UiText.format_time(float(entry.get("time", 0.0))), 630.0, 100.0, HORIZONTAL_ALIGNMENT_CENTER,
-				Palette.GEM if cleared_run else Color(0.7, 0.75, 0.85)],
+			["CLEAR" if cleared_run else ("BOSS" if reached_boss else UiText.format_time(float(entry.get("time", 0.0)))), 630.0, 100.0,
+				HORIZONTAL_ALIGNMENT_CENTER, Palette.GEM if cleared_run else (Color(1.0, 0.55, 0.6) if reached_boss else Color(0.7, 0.75, 0.85))],
 			[str(entry.get("date", "")).replace("-", "/"), 750.0, 200.0, HORIZONTAL_ALIGNMENT_LEFT, Color(0.7, 0.8, 0.9)],
 		]
 		for cell in cells:

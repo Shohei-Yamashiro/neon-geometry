@@ -7,6 +7,9 @@ const LOOK_SMOOTH_MOVING := 0.7
 const LOOK_SMOOTH_STOPPING := 0.4
 const SHAKE_MAX := 9.0
 const SHAKE_DECAY := 2.2
+## Shake is kept for things that hurt or threaten the player (hits, the boss arriving and changing form).
+## Kills, strikes and bursts no longer shake: shaking reads as being hit, not as something going your
+## way, and a strong late build kept the screen shaking (owner, 2026-12-13).
 ## The HUD band covers the top 88 px, so the camera aims half that much above the ship: the ship then
 ## sits in the middle of the part of the screen that is left (T-20261209-003).
 const HUD_SHIFT := Vector2(0.0, -44.0)

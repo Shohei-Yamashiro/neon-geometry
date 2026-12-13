@@ -6,7 +6,7 @@ extends SceneTree
 #   The optional fourth argument replaces the plan (comma-separated ids), e.g. "blaster,gravity" to weigh one weapon.
 
 var WEAPON_PLAN := ["blaster", "homing", "chain", "nova"]
-const MAX_SECONDS := 185.0
+const MAX_SECONDS := 420.0
 
 var game
 var frame := 0
@@ -51,10 +51,10 @@ func _process(_delta: float) -> bool:
 		_level_up()
 	elif game.phase == game.Phase.PLAYING:
 		_steer()
-	if game.phase == game.Phase.GAME_OVER or game.elapsed >= MAX_SECONDS:
+	if game.phase == game.Phase.GAME_OVER or game.run_time() >= MAX_SECONDS:
 		var outcome := "CLEARED" if game.cleared else ("DIED" if game.phase == game.Phase.GAME_OVER else "RUNNING")
 		print("STUDY weapons=%s passive=%s policy=%s outcome=%s t=%.1f score=%d kills=%d level=%d taken=%d healed=%d hp=%d" % [
-			",".join(WEAPON_PLAN), passive, policy, outcome, game.elapsed, game.score, game.kills, game.level, damage_taken, healed, game.player.hp])
+			",".join(WEAPON_PLAN), passive, policy, outcome, game.run_time(), game.score, game.kills, game.level, damage_taken, healed, game.player.hp])
 		return true
 	return false
 
@@ -130,7 +130,7 @@ func _steer() -> void:
 					best_gem = node
 		if best_gem != null:
 			dir += (best_gem.global_position - me).normalized() * 1.2
-		dir += Vector2.from_angle(game.elapsed * 0.4) * 0.3
+		dir += Vector2.from_angle(game.run_time() * 0.4) * 0.3
 	_press(KEY_D, dir.x > 0.35)
 	_press(KEY_A, dir.x < -0.35)
 	_press(KEY_S, dir.y > 0.35)

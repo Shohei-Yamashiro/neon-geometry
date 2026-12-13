@@ -86,6 +86,16 @@ func sfx_laser() -> PackedFloat32Array:
 	return s.lowpass(beam, 7000.0, 1800.0)
 
 
+# The satellite strike: a pillar of light shining down, so a steady, slightly high beam that rings for
+# about as long as the pillar shows rather than a blast (owner, 2026-12-13).
+func sfx_beam() -> PackedFloat32Array:
+	var beam := s.tone(W.SAW, 0.62, 1250.0, 1100.0, {"attack": 0.012, "release": 0.3, "decay": 2.2, "vibrato_hz": 30.0, "vibrato": 0.35})
+	beam = Synth.mixed(beam, s.tone(W.SINE, 0.62, 2500.0, 2200.0, {"attack": 0.01, "release": 0.3, "decay": 2.6, "gain": 0.5}))
+	beam = Synth.mixed(beam, s.tone(W.SQUARE, 0.62, 625.0, 550.0, {"attack": 0.012, "release": 0.3, "decay": 2.4, "duty": 0.15, "gain": 0.25}))
+	var air := s.highpass(s.noise(0.5, {"attack": 0.01, "decay": 6.0, "gain": 0.25}), 4000.0)
+	return s.lowpass(Synth.mixed(beam, air), 8000.0, 2500.0)
+
+
 func sfx_zap() -> PackedFloat32Array:
 	var parts := []
 	for i in 6:

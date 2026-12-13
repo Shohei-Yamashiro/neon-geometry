@@ -77,9 +77,9 @@ func _process(delta: float) -> bool:
 	var viewport := root.get_viewport_rid()
 	_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu()
 	_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(viewport)
-	var done: bool = game.phase == game.Phase.GAME_OVER or game.elapsed >= seconds
-	if int(game.elapsed) != _bucket or done:
-		_flush(int(game.elapsed) if not done else _bucket + 1)
+	var done: bool = game.phase == game.Phase.GAME_OVER or game.run_time() >= seconds
+	if int(game.run_time()) != _bucket or done:
+		_flush(int(game.run_time()) if not done else _bucket + 1)
 	if done:
 		_finish()
 		return true
@@ -130,7 +130,7 @@ func _finish() -> void:
 	for id in game.passives:
 		items.append("%s%d" % [id, game.passives[id]])
 	print("PERF_RENDER mode=%s t=%.1fs kills=%d frames=%d avg=%.2fms p99=%.2fms max=%.2fms over16ms=%d build=%s" % [
-		mode, game.elapsed, game.kills, count, float(total) / count / 1000.0, _all_us[mini(count - 1, int(count * 0.99))] / 1000.0,
+		mode, game.run_time(), game.kills, count, float(total) / count / 1000.0, _all_us[mini(count - 1, int(count * 0.99))] / 1000.0,
 		_all_us[count - 1] / 1000.0, over, " ".join(items)])
 	print("PERF_RENDER csv=", ProjectSettings.globalize_path(out_path))
 

@@ -602,13 +602,10 @@ static func heal_drop_mult(hp: int, max_hp: int) -> float:
 # A weak build kills slowly, scores little and so meets a thinner horde; a strong one draws a thicker crowd.
 # Pressure also decides which kinds join and how tough each one is (HP, speed, contact damage), so a weak build
 # meets a milder horde and a strong one a fiercer crowd. For a typical run pressure tracks the clock.
-# Toughness presets for play-testing the run (pause screen, keys 1-3): [clock share, score cap].
-# 0 leans toward the first prototype (harder), 2 toward the third (easier). Remove the switch before release.
-# The owner settled on "between 1 and 2, nearer 1" (2026-12-13): that is now the middle key and the default.
-# Keys 1 and 3 keep the old 1 and 2 for comparison until the switch is taken out.
-const TOUGH_PRESETS := [[0.45, 130.0], [0.43, 120.0], [0.38, 100.0]]
-const TOUGH_PRESET_NAMES := ["きびしめ（前の1）", "1寄り（既定）", "ふつう（前の2）"]
-static var tough_preset := 1
+# The clock's share and the cap on the score's share for toughness. Picked by the owner from three play-test
+# presets as "between the harder two, nearer the harder" (2026-12-13).
+const TOUGH_TIME_SHARE := 0.43
+const SCORE_TOUGH_MAX := 120.0
 # How many come (packs and rings) uses a higher clock floor than which kinds and how tough: a weak build was
 # undone by chargers, shooters and tougher bodies, not by numbers, and a thin early horde had the player
 # hunting for enemies (owner, 2026-12-12).
@@ -627,8 +624,7 @@ const BOSS_ENEMY_CAP := 90
 
 
 static func spawn_pressure(t: float, score: int) -> float:
-	var preset: Array = TOUGH_PRESETS[tough_preset]
-	return t * float(preset[0]) + minf(float(preset[1]), float(score) / SCORE_PER_SPAWN_SECOND)
+	return t * TOUGH_TIME_SHARE + minf(SCORE_TOUGH_MAX, float(score) / SCORE_PER_SPAWN_SECOND)
 
 
 static func in_wave(t: float) -> bool:

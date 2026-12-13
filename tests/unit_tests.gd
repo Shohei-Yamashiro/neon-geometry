@@ -2078,6 +2078,24 @@ func test_sweep_crescent_lights_from_the_ends_in_and_fades_the_same_way() -> voi
 	game.free()
 
 
+func test_low_hp_keeps_the_band_red_and_pulses_the_haze() -> void:
+	var game = _new_game()
+	var hud = game.hud_layer
+	game.player.hp = game.player.max_hp * 0.25
+	hud.refresh(game)
+	var levels: Array[float] = []
+	for i in 100:
+		hud._process(DT)
+		levels.append(hud._hurt_haze.modulate.a)
+	check(hud._hurt_tint.visible and is_equal_approx(hud._band_level, hud.LOW_BAND), "low HP keeps the band red")
+	check(levels.min() >= hud.LOW_HAZE_MIN - 0.01 and levels.max() > hud.LOW_HAZE_MAX - 0.05, "the haze pulses between its bounds, %.2f..%.2f" % [levels.min(), levels.max()])
+	game.player.hp = game.player.max_hp
+	hud.refresh(game)
+	hud._process(DT)
+	check(not hud._hurt_tint.visible and not hud._hurt_haze.visible, "healing clears the band and haze")
+	game.free()
+
+
 func test_a_hit_tints_and_shakes_the_top_band() -> void:
 	var game = _new_game()
 	var hud = game.hud_layer

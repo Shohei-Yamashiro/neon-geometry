@@ -39,7 +39,8 @@ func _process(_delta: float) -> bool:
 	game.pending_levels = 0
 	if game.phase == game.Phase.LEVEL_UP:
 		game._on_choice_pressed(0)
-	game.player.hp = game.player.max_hp
+	# Frames 70-118 hold HP low to show the steady red band and the pulsing haze.
+	game.player.hp = game.player.max_hp * (0.2 if frame >= 70 and frame <= 118 else 1.0)
 	game.player.facing = Vector2.RIGHT if _sweep_at < 0 or frame < _sweep_at + 12 else Vector2.LEFT
 	if frame == 60:
 		game._on_player_hurt(10)
@@ -47,6 +48,8 @@ func _process(_delta: float) -> bool:
 		_shot("01_hurt_flash_start")
 	if frame == 67:
 		_shot("02_hurt_flash_mid")
+	if frame == 118:
+		_shot("05_low_hp_pulse_peak")
 	if frame == 120:
 		var strike = game.weapons["strike"]
 		strike.marks.append({"pos": game.player.global_position + Vector2(220, 40), "age": 0.0, "radius": strike._radius(), "landed": false})

@@ -21,8 +21,9 @@ const BOSS_TIME_BONUS_PER_SEC := 50
 const BOSS_PART_SCORE := 500
 
 # --- Boss: fixed strength. Four armour pods guard the core; once they are gone the core transforms and fights alone ---
-const BOSS_POD_COUNT := 4
-const BOSS_POD_HP := 2200
+# Five plates (odd, like every enemy shape; owner 2026-12-13). Their total health is the same as the four had.
+const BOSS_POD_COUNT := 5
+const BOSS_POD_HP := 1760
 const BOSS_CORE_HP := 5500
 const BOSS_POD_RADIUS := 32.0
 const BOSS_CORE_RADIUS := 60.0
@@ -60,13 +61,13 @@ const BOSS_DASH_OVERSHOOT := 220.0
 # XP dropped by each pod and by the core.
 # Look trials (T-20261213-001): the armoured boss launches small enemies that swing round to the player's far side.
 const BOSS_SORTIE_INTERVAL := 6.0
-const BOSS_SORTIE_COUNT := 6
+const BOSS_SORTIE_COUNT := 5
 const BOSS_SORTIE_TIME := 3.5
 const BOSS_SORTIE_REACH := 210.0
 const BOSS_SORTIE_SPEED := 300.0
-# The gaps between the armour plates glow this long before a launch; enemies leave from this far out.
+# The runway lights on the plates (the three bars) run outwards this long before a launch; enemies leave
+# from the outer end of a runway.
 const BOSS_SORTIE_WARN := 0.7
-const BOSS_HATCH_REACH := 108.0
 # Armour is heavy and slow; the bare core is quick and circles the player.
 const BOSS_HEAVY_SPEED := 36.0
 const BOSS_HEAVY_DRIFT := 16.0

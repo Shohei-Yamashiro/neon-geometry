@@ -41,6 +41,8 @@ var _burn_damage := 0
 var charge := 0.0
 # 0..1 while the swept wings open out of the broken shell (the change of form); 1 once open.
 var unfold := 1.0
+# 0..1 as a launch nears: the runway bars on a plate light up from the core outwards.
+var launch_glow := 0.0
 
 
 func setup(part_kind: String, part_hp: int, part_radius: float, part_sides: int, part_color: Color, contact: int) -> void:
@@ -215,7 +217,10 @@ func _draw_plate_detail(body: PackedVector2Array, tint: Color) -> void:
 	draw_polyline(Palette.closed(inset), seam, 1.5)
 	var bright := Palette.hdr(tint, 1.4)
 	for k in 3:
-		_draw_plate_rect(plate_inner + 9.0 + 6.0 * float(k), 0.0, 16.0 - 3.0 * float(k), 2.5, bright)
+		# A runway: three bars along the plate's axis. Before a launch they light up one by one, outwards.
+		var lit := clampf(launch_glow * 3.0 - float(k), 0.0, 1.0)
+		var bar := bright.lerp(Palette.hdr(Color.WHITE, 2.4), lit)
+		_draw_plate_rect(plate_inner + 9.0 + 6.0 * float(k), 0.0, 16.0 - 3.0 * float(k), 2.5 + 1.5 * lit, bar)
 	for side in [-1.0, 1.0]:
 		_draw_plate_rect(plate_outer - 7.0, side * plate_span * 0.62, 5.0, 5.0, bright)
 

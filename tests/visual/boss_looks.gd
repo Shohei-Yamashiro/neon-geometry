@@ -51,7 +51,7 @@ func _process(_delta: float) -> bool:
 			_shot("0_hatch")
 		if t >= 6.3:
 			_shot("1_armor")
-		if t >= 7.0 and boss.live_pods().size() == 4:
+		if t >= 7.0 and boss.live_pods().size() == boss.pods.size():
 			boss.live_pods()[0].take_damage(999999)
 		if t >= 7.6:
 			_shot("2_pod_broken")

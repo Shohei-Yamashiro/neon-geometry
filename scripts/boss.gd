@@ -85,7 +85,7 @@ func _ready() -> void:
 			pod.plate_orbit = 86.0
 			pod.plate_inner = 64.0
 			pod.plate_outer = 100.0
-			pod.plate_span = 0.74
+			pod.plate_span = 0.6
 			pod.color = ARMOR_COLOR
 		elif look == "B":
 			pod.radius = Balance.BOSS_POD_RADIUS * 0.85
@@ -136,6 +136,11 @@ func _physics_process(delta: float) -> void:
 			if _shot_cd <= 0.0:
 				_pod_fire()
 			_sortie_cd -= delta
+			var lights := clampf(1.0 - _sortie_cd / Balance.BOSS_SORTIE_WARN, 0.0, 1.0)
+			for pod in live_pods():
+				if pod.launch_glow != lights:
+					pod.launch_glow = lights
+					pod.queue_redraw()
 			if _sortie_cd <= 0.0:
 				_sortie_cd = Balance.BOSS_SORTIE_INTERVAL
 				_launch_sortie()
@@ -174,10 +179,11 @@ func _place_pods(delta: float) -> void:
 				pod.position = Vector2.from_angle(angle_a) * pod.plate_orbit
 				pod.rotation = angle_a
 			"B":
-				# Two hangars on each flank of the hull.
-				var along := 38.0 if i < 2 else -38.0
-				var flank := 70.0 if i % 2 == 0 else -70.0
-				pod.position = Vector2(along, flank).rotated(_hull_angle)
+				# Two hangars on each flank of the hull and one at the stern.
+				var spot := Vector2(-78.0, 0.0)
+				if i < 4:
+					spot = Vector2(38.0 if i < 2 else -38.0, 70.0 if i % 2 == 0 else -70.0)
+				pod.position = spot.rotated(_hull_angle)
 				pod.rotation = _hull_angle
 			_:
 				var angle_c := -_ring_angle * 1.3 + TAU * float(i) / float(alive_pods)
@@ -357,8 +363,6 @@ func _draw() -> void:
 			_draw_rings(appear)
 	if stage == Stage.CORE:
 		_draw_trail()
-	if stage == Stage.ARMOR and _shell_look() and _sortie_cd < Balance.BOSS_SORTIE_WARN:
-		_draw_hatches(1.0 - _sortie_cd / Balance.BOSS_SORTIE_WARN)
 	if stage == Stage.TRANSFORM and core.shape == "wing" and look == "AB":
 		_draw_shell_shards(_stage_time / Balance.BOSS_TRANSFORM_TIME)
 	if stage == Stage.ENTER:
@@ -444,9 +448,9 @@ func _launch_sortie() -> void:
 	var away := (_player.global_position - global_position).normalized()
 	var origins: Array[Vector2] = []
 	if _shell_look():
-		# Out through the gaps between the plates (they glow just before, see _draw_hatches).
-		for i in Balance.BOSS_POD_COUNT:
-			origins.append(global_position + _hatch_dir(i) * Balance.BOSS_HATCH_REACH)
+		# Off the outer end of each plate's runway (its lights ran outwards just before, see boss_part.gd).
+		for pod in live_pods():
+			origins.append(global_position + (pod.global_position - global_position).normalized() * (pod.plate_outer + 14.0))
 	else:
 		for pod in live_pods():
 			origins.append(pod.global_position + (pod.global_position - global_position).normalized() * pod.radius)
@@ -507,25 +511,6 @@ func _draw_trail() -> void:
 
 func _shell_look() -> bool:
 	return look == "A" or look == "AB"
-
-
-# The middle of the gap after plate i, as it turns with the plates.
-func _hatch_dir(i: int) -> Vector2:
-	return Vector2.from_angle(_pod_angle + TAU * (float(i) + 0.5) / float(Balance.BOSS_POD_COUNT))
-
-
-# The gaps light up from the core outwards before the small enemies come out of them.
-func _draw_hatches(k: float) -> void:
-	var col := Palette.hdr(ARMOR_COLOR, 1.2 + 1.2 * k)
-	col.a = 0.4 + 0.6 * k
-	for i in Balance.BOSS_POD_COUNT:
-		var dir := _hatch_dir(i)
-		var side := dir.orthogonal() * 4.0
-		var start := dir * 62.0
-		var end := dir * lerpf(62.0, Balance.BOSS_HATCH_REACH, k)
-		if start.distance_to(end) < 1.0:
-			continue
-		draw_colored_polygon(PackedVector2Array([start - side, end - side, end + side, start + side]), col)
 
 
 # The bare core's heptagon shell breaks into its seven edges, which fly outwards and fade.

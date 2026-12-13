@@ -27,4 +27,4 @@ func _ready() -> void:
 
 
 func refresh_tuning() -> void:
-	_tuning.text = tr("【確認用】道中の強さ：%s\n1・2・3 キーで切り替え（1 きびしめ／2 中間／3 やさしめ）。次の敵から効きます") % tr(Balance.TOUGH_PRESET_NAMES[Balance.tough_preset])
+	_tuning.text = tr("【確認用】道中の強さ：%s\n1・2・3 キーで切り替え（1 きびしめ／2 1寄り／3 ふつう）。次の敵から効きます") % tr(Balance.TOUGH_PRESET_NAMES[Balance.tough_preset])

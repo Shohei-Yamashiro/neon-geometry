@@ -604,8 +604,10 @@ static func heal_drop_mult(hp: int, max_hp: int) -> float:
 # meets a milder horde and a strong one a fiercer crowd. For a typical run pressure tracks the clock.
 # Toughness presets for play-testing the run (pause screen, keys 1-3): [clock share, score cap].
 # 0 leans toward the first prototype (harder), 2 toward the third (easier). Remove the switch before release.
-const TOUGH_PRESETS := [[0.45, 130.0], [0.38, 100.0], [0.3, 60.0]]
-const TOUGH_PRESET_NAMES := ["1版目寄り（きびしめ）", "中間", "3版目寄り（やさしめ）"]
+# The owner settled on "between 1 and 2, nearer 1" (2026-12-13): that is now the middle key and the default.
+# Keys 1 and 3 keep the old 1 and 2 for comparison until the switch is taken out.
+const TOUGH_PRESETS := [[0.45, 130.0], [0.43, 120.0], [0.38, 100.0]]
+const TOUGH_PRESET_NAMES := ["きびしめ（前の1）", "1寄り（既定）", "ふつう（前の2）"]
 static var tough_preset := 1
 # How many come (packs and rings) uses a higher clock floor than which kinds and how tough: a weak build was
 # undone by chargers, shooters and tougher bodies, not by numbers, and a thin early horde had the player

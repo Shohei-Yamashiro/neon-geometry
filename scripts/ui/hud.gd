@@ -15,7 +15,7 @@ const HURT_TIME := 0.5
 const HURT_TINT := Color(1.0, 0.12, 0.18, 0.38)
 const HURT_SHAKE := Vector2(7.0, 4.0)
 # A faint red haze round the screen edges on the same beat (owner, 2026-12-13).
-const HURT_HAZE := Color(1.0, 0.1, 0.15, 0.12)
+const HURT_HAZE := Color(1.0, 0.1, 0.15, 0.16)
 
 var _time_color := Color(0, 0, 0, 0)
 var _boss_bar: Control

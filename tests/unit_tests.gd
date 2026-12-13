@@ -493,17 +493,15 @@ func test_camera_trauma_caps_and_decays() -> void:
 	camera.free()
 
 
-func test_minor_shakes_stay_small_and_never_cut_a_big_one() -> void:
-	var camera := CameraRig.new()
-	root.add_child(camera)
-	for i in 40:
-		camera.add_minor_trauma(0.05)
-	check(is_equal_approx(camera.trauma, CameraRig.MINOR_SHAKE_CAP), "many kills at once stay at the minor cap, got %.2f" % camera.trauma)
-	camera.add_trauma(0.45)
-	var hit := camera.trauma
-	camera.add_minor_trauma(0.05)
-	check(camera.trauma == hit, "a minor shake never lowers a hit's shake")
-	camera.free()
+func test_kills_do_not_shake_the_screen() -> void:
+	var game = _new_game()
+	game.camera.trauma = 0.0
+	for i in 30:
+		game._on_enemy_died(game.player.global_position + Vector2(100, 0), 1, 10)
+	check(game.camera.trauma == 0.0, "kills should not shake the screen")
+	game._on_player_hurt(10)
+	check(game.camera.trauma > 0.3, "a hit still shakes it")
+	game.free()
 
 
 func test_camera_leads_and_holds_when_stopped() -> void:

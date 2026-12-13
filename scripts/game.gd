@@ -351,7 +351,6 @@ func _on_enemy_died(at: Vector2, value: int, points: int) -> void:
 	kills += 1
 	kill_score += points
 	score += points
-	camera.add_minor_trauma(0.05)
 	var gem := GemScript.new()
 	gem.value = value
 	gem.collected.connect(_on_gem_collected)

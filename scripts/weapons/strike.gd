@@ -64,7 +64,7 @@ func pick_spots() -> Array:
 
 func land(at: Vector2, radius: float) -> void:
 	var damage := damage_of(stat("damage"))
-	Audio.sfx("explode", 0.85)
+	Audio.sfx("beam")
 	for enemy in enemies_in_circle(at, radius):
 		if is_special():
 			enemy.apply_stun(Balance.STRIKE_STUN)
@@ -72,8 +72,6 @@ func land(at: Vector2, radius: float) -> void:
 	if fx:
 		fx.ring(at, Palette.hdr(Palette.STRIKE, 1.8), radius, 0.3)
 		fx.burst(at, Palette.hdr(Palette.STRIKE.lerp(Color.WHITE, 0.4), 1.6), 14, 380.0)
-	if game != null and game.camera != null:
-		game.camera.add_minor_trauma(0.12)
 
 
 func _draw() -> void:

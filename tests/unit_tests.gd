@@ -2065,15 +2065,32 @@ func test_turning_mid_sweep_keeps_the_closed_wings_where_they_swept() -> void:
 	game.free()
 
 
+func test_sweep_crescent_lights_from_the_ends_in_and_fades_the_same_way() -> void:
+	var game = _new_game()
+	game._add_weapon("wings")
+	var wings = game.weapons["wings"]
+	wings._start_sweep()
+	wings._sweep_t = wings.SWEEP_OUT * 0.3
+	check(wings.arc_light(1.0) > 0.5 and wings.arc_light(0.0) == 0.0, "the ends light first, the centre is still dark")
+	wings._sweep_t = wings.SWEEP_OUT + wings.ARC_RISE
+	check(wings.arc_light(0.0) > 0.9 and wings.arc_light(1.0) < wings.arc_light(0.0), "the centre lights last and the ends are already fading")
+	wings._sweep_t = wings.SWEEP_OUT + wings.ARC_RISE + wings.ARC_FADE
+	check(wings.arc_light(0.0) == 0.0 and wings.arc_light(1.0) == 0.0, "the crescent is gone before the sweep ends")
+	check(wings.SWEEP_OUT + wings.ARC_RISE + wings.ARC_FADE <= wings.SWEEP_TIME, "the crescent fits in the sweep")
+	game.free()
+
+
 func test_a_hit_tints_and_shakes_the_top_band() -> void:
 	var game = _new_game()
 	var hud = game.hud_layer
 	check(hud.hurt_strength() == 0.0, "no tint before a hit")
 	game._on_player_hurt(10)
 	check(hud.hurt_strength() > 0.9, "a hit lights the band at once")
+	hud._process(DT)
+	check(hud._hurt_haze.visible and hud._hurt_haze.modulate.a > 0.8, "a hit hazes the screen edges red")
 	for i in 40:
 		hud._process(DT)
-	check(hud.hurt_strength() == 0.0, "the tint fades within HURT_TIME")
+	check(hud.hurt_strength() == 0.0 and not hud._hurt_haze.visible, "the tint and haze fade within HURT_TIME")
 	game.free()
 
 

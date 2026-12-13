@@ -14,6 +14,8 @@ const WARNING_TIME := 2.5
 const HURT_TIME := 0.5
 const HURT_TINT := Color(1.0, 0.12, 0.18, 0.38)
 const HURT_SHAKE := Vector2(7.0, 4.0)
+# A faint red haze round the screen edges on the same beat (owner, 2026-12-13).
+const HURT_HAZE := Color(1.0, 0.1, 0.15, 0.12)
 
 var _time_color := Color(0, 0, 0, 0)
 var _boss_bar: Control
@@ -21,6 +23,7 @@ var _boss_ratio := 1.0
 var _warning: Label
 var _hurt := 0.0
 var _hurt_tint: Control
+var _hurt_haze: TextureRect
 # Its own generator: the global one drives spawns, and the band's shake must not change the run.
 var _shake_rng := RandomNumberGenerator.new()
 
@@ -51,6 +54,25 @@ func _ready() -> void:
 	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_warning.visible = false
 	$Root.add_child(_warning)
+	_hurt_haze = TextureRect.new()
+	var haze := Gradient.new()
+	haze.offsets = PackedFloat32Array([0.0, 0.86, 1.0])
+	haze.colors = PackedColorArray([Color(HURT_HAZE, 0.0), Color(HURT_HAZE, 0.0), Color(HURT_HAZE, HURT_HAZE.a * 0.6)])
+	var haze_texture := GradientTexture2D.new()
+	haze_texture.gradient = haze
+	haze_texture.fill = GradientTexture2D.FILL_RADIAL
+	haze_texture.fill_from = Vector2(0.5, 0.5)
+	haze_texture.fill_to = Vector2(0.5, 0.0)
+	haze_texture.width = 256
+	haze_texture.height = 256
+	_hurt_haze.texture = haze_texture
+	_hurt_haze.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hurt_haze.stretch_mode = TextureRect.STRETCH_SCALE
+	_hurt_haze.size = Vector2(1280.0, 720.0)
+	_hurt_haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurt_haze.visible = false
+	$Root.add_child(_hurt_haze)
+	$Root.move_child(_hurt_haze, 0)
 	_hurt_tint = Control.new()
 	_hurt_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hurt_tint.size = Vector2(1280.0, 120.0)
@@ -75,6 +97,10 @@ func _process(delta: float) -> void:
 	var k := hurt_strength()
 	offset = Vector2(_shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.x, _shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.y) * k
 	_hurt_tint.visible = k > 0.0
+	_hurt_haze.visible = k > 0.0
+	# The haze holds still: only the band shakes.
+	_hurt_haze.position = -offset
+	_hurt_haze.modulate.a = k
 	_hurt_tint.queue_redraw()
 
 

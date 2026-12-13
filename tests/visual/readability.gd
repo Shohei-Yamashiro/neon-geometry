@@ -61,7 +61,7 @@ func _process(_delta: float) -> bool:
 		wings._start_sweep()
 		_sweep_at = frame
 	if _sweep_at > 0:
-		for n in [8, 14, 20, 26]:
+		for n in [3, 7, 11, 15, 19, 23]:
 			if frame == _sweep_at + n:
 				_shot("04_wings_sweep_+%02df" % n)
 	if frame > 260:

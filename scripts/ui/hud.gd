@@ -21,8 +21,9 @@ const HURT_HAZE_DEPTH := 36.0
 const LOW_HP_RATIO := 0.3
 const LOW_PULSE_PERIOD := 1.6
 const LOW_BAND := 0.5
-const LOW_HAZE_MIN := 0.2
-const LOW_HAZE_MAX := 0.85
+# Off to well past a hit's haze, so the pulse reads clearly; the period stays slow (owner, 2026-12-13).
+const LOW_HAZE_MIN := 0.0
+const LOW_HAZE_MAX := 1.8
 
 var _time_color := Color(0, 0, 0, 0)
 var _boss_bar: Control
@@ -34,6 +35,7 @@ var _hurt_haze: Control
 var _low_hp := false
 var _pulse_time := 0.0
 var _band_level := 0.0
+var _haze_level := 0.0
 # Its own generator: the global one drives spawns, and the band's shake must not change the run.
 var _shake_rng := RandomNumberGenerator.new()
 
@@ -115,7 +117,8 @@ func _process(delta: float) -> void:
 	_hurt_haze.visible = haze > 0.0
 	# The haze holds still: only the band shakes.
 	_hurt_haze.position = -offset
-	_hurt_haze.modulate.a = haze
+	_haze_level = haze
+	_hurt_haze.queue_redraw()
 	_hurt_tint.queue_redraw()
 
 
@@ -126,6 +129,7 @@ func _draw_hurt_haze() -> void:
 	var o := [outer.position, Vector2(outer.end.x, outer.position.y), outer.end, Vector2(outer.position.x, outer.end.y)]
 	var n := [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]
 	var edge := HURT_HAZE
+	edge.a = minf(1.0, HURT_HAZE.a * _haze_level)
 	var clear := Color(HURT_HAZE, 0.0)
 	for i in 4:
 		var j := (i + 1) % 4

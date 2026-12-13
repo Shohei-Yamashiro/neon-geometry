@@ -2086,7 +2086,7 @@ func test_low_hp_keeps_the_band_red_and_pulses_the_haze() -> void:
 	var levels: Array[float] = []
 	for i in 100:
 		hud._process(DT)
-		levels.append(hud._hurt_haze.modulate.a)
+		levels.append(hud._haze_level)
 	check(hud._hurt_tint.visible and is_equal_approx(hud._band_level, hud.LOW_BAND), "low HP keeps the band red")
 	check(levels.min() >= hud.LOW_HAZE_MIN - 0.01 and levels.max() > hud.LOW_HAZE_MAX - 0.05, "the haze pulses between its bounds, %.2f..%.2f" % [levels.min(), levels.max()])
 	game.player.hp = game.player.max_hp
@@ -2103,7 +2103,7 @@ func test_a_hit_tints_and_shakes_the_top_band() -> void:
 	game._on_player_hurt(10)
 	check(hud.hurt_strength() > 0.9, "a hit lights the band at once")
 	hud._process(DT)
-	check(hud._hurt_haze.visible and hud._hurt_haze.modulate.a > 0.8, "a hit hazes the screen edges red")
+	check(hud._hurt_haze.visible and hud._haze_level > 0.8, "a hit hazes the screen edges red")
 	for i in 40:
 		hud._process(DT)
 	check(hud.hurt_strength() == 0.0 and not hud._hurt_haze.visible, "the tint and haze fade within HURT_TIME")

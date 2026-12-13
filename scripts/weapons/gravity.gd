@@ -27,7 +27,7 @@ func _physics_process(delta: float) -> void:
 	_cd -= delta
 	if _cd <= 0.0:
 		var radius := well_radius()
-		var spot: Variant = densest_spot(Balance.GRAVITY_RANGE, radius)
+		var spot: Variant = densest_spot(Balance.GRAVITY_RANGE, radius, [], 0.0, Balance.GRAVITY_MIN_RANGE)
 		if spot != null:
 			_cd = cooldown_of(stat("interval"))
 			open_well(spot)

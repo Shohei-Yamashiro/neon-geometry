@@ -10,6 +10,11 @@ const TEXT_COLOR := Color(0.96, 0.97, 0.98)
 const BOSS_BAR_RECT := Rect2(390.0, 98.0, 500.0, 8.0)
 const BOSS_COLOR := Color(1.0, 0.2, 0.35)
 const WARNING_TIME := 2.5
+# A warm triangle on the screen edge pointing at the boss while it is near or past the edge (owner 2026-12-13,
+# T-20261213-001). The edge counts from the field under the top band.
+const BOSS_MARK_FIELD := Rect2(0.0, 88.0, 1280.0, 632.0)
+const BOSS_MARK_MARGIN := 34.0
+const BOSS_MARK_SIZE := 22.0
 # Taking a hit tints the top band red and shakes it, so a hit is noticed even mid-swarm (owner, 2026-12-13).
 const HURT_TIME := 0.5
 const HURT_TINT := Color(1.0, 0.12, 0.18, 0.38)
@@ -29,6 +34,11 @@ var _time_color := Color(0, 0, 0, 0)
 var _boss_bar: Control
 var _boss_ratio := 1.0
 var _warning: Label
+var _boss_mark: Control
+var _boss_mark_at := Vector2.ZERO
+var _boss_mark_dir := Vector2.RIGHT
+var _boss_mark_color := BOSS_COLOR
+var _boss_mark_time := 0.0
 var _hurt := 0.0
 var _hurt_tint: Control
 var _hurt_haze: Control
@@ -66,6 +76,12 @@ func _ready() -> void:
 	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_warning.visible = false
 	$Root.add_child(_warning)
+	_boss_mark = Control.new()
+	_boss_mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_boss_mark.size = Vector2(1280.0, 720.0)
+	_boss_mark.visible = false
+	_boss_mark.draw.connect(_draw_boss_mark)
+	$Root.add_child(_boss_mark)
 	_hurt_haze = Control.new()
 	_hurt_haze.size = Vector2(1280.0, 720.0)
 	_hurt_haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -185,6 +201,7 @@ func _refresh_boss(game) -> void:
 	_set_time_color(Color(1.0, 0.55, 0.6))
 	if _warning.visible:
 		_warning.modulate.a = 0.55 + 0.45 * absf(sin(game.boss_time * 6.0))
+	_refresh_boss_mark(game, active)
 	var ratio: float = game.boss.health_ratio() if is_instance_valid(game.boss) else 0.0
 	if ratio != _boss_ratio:
 		_boss_ratio = ratio
@@ -223,3 +240,56 @@ func _set_time_color(color: Color) -> void:
 		return
 	_time_color = color
 	_time_label.add_theme_color_override("font_color", color)
+
+
+func _refresh_boss_mark(game, active: bool) -> void:
+	var show := false
+	if active and game.phase == game.Phase.PLAYING and is_instance_valid(game.boss) and is_instance_valid(game.player):
+		var mark: Variant = boss_mark_place(game.boss.get_global_transform_with_canvas().origin, game.player.get_global_transform_with_canvas().origin)
+		if mark != null:
+			show = true
+			_boss_mark_at = mark[0]
+			_boss_mark_dir = mark[1]
+			if is_instance_valid(game.boss.core):
+				_boss_mark_color = game.boss.core.color
+			_boss_mark_time = game.boss_time
+			_boss_mark.queue_redraw()
+	_boss_mark.visible = show
+
+
+# Where the mark goes for a boss at `boss_at` on screen, seen from the player at `from`: null while the boss is
+# well inside the field, else [position on the inner edge, direction to the boss].
+static func boss_mark_place(boss_at: Vector2, from: Vector2) -> Variant:
+	var inner := BOSS_MARK_FIELD.grow(-BOSS_MARK_MARGIN)
+	if inner.has_point(boss_at):
+		return null
+	var dir := boss_at - from
+	if dir.length() < 1.0:
+		return null
+	dir = dir.normalized()
+	# Walk from the player towards the boss until the inner edge.
+	var reach := INF
+	if dir.x > 0.0:
+		reach = minf(reach, (inner.end.x - from.x) / dir.x)
+	elif dir.x < 0.0:
+		reach = minf(reach, (inner.position.x - from.x) / dir.x)
+	if dir.y > 0.0:
+		reach = minf(reach, (inner.end.y - from.y) / dir.y)
+	elif dir.y < 0.0:
+		reach = minf(reach, (inner.position.y - from.y) / dir.y)
+	var at := from + dir * maxf(0.0, reach)
+	at = Vector2(clampf(at.x, inner.position.x, inner.end.x), clampf(at.y, inner.position.y, inner.end.y))
+	return [at, dir]
+
+
+func _draw_boss_mark() -> void:
+	var dir := _boss_mark_dir
+	var side := dir.orthogonal()
+	var tip := _boss_mark_at + dir * BOSS_MARK_SIZE * 0.9
+	var back := _boss_mark_at - dir * BOSS_MARK_SIZE * 0.6
+	var points := PackedVector2Array([tip, back + side * BOSS_MARK_SIZE * 0.75, back - side * BOSS_MARK_SIZE * 0.75])
+	var pulse := 0.75 + 0.25 * sin(_boss_mark_time * 5.0)
+	var c := _boss_mark_color
+	var fill := Color(c.r * 0.35, c.g * 0.2, c.b * 0.3, 0.75)
+	_boss_mark.draw_colored_polygon(points, fill)
+	_boss_mark.draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), Color(c.r * 1.8 * pulse, c.g * 1.8 * pulse, c.b * 1.8 * pulse), 2.5)

@@ -1771,6 +1771,10 @@ func test_densest_spot_stays_on_the_crowd_in_a_large_horde() -> void:
 	var second: Variant = weapon.densest_spot(420.0, 60.0, [spot], 150.0)
 	check(second != null and (second as Vector2).distance_to(spot) >= 150.0, "an avoided spot should not be picked again")
 	check(weapon.densest_spot(50.0, 60.0) == null, "nothing in reach gives no spot")
+	var far: Variant = weapon.densest_spot(420.0, 60.0, [], 0.0, 2000.0)
+	check(far == null, "a safety zone wider than the reach leaves no spot")
+	var outside: Variant = weapon.densest_spot(420.0, 60.0, [], 0.0, 300.0)
+	check(outside != null and (outside as Vector2).distance_to(game.player.global_position) >= 300.0, "a crowd inside the safety zone is passed over for one outside it")
 	game.free()
 
 
@@ -2524,12 +2528,84 @@ func test_breaking_every_pod_transforms_the_core() -> void:
 		boss.pods[i].take_damage(Balance.BOSS_POD_HP, Vector2.ZERO)
 	check(game.score == score + Balance.BOSS_POD_COUNT * Balance.BOSS_PART_SCORE, "each broken pod scores BOSS_PART_SCORE")
 	check(boss.live_pods().is_empty() and boss.stage == boss.Stage.TRANSFORM, "with no pods left the core transforms")
-	check(boss.core.spiky and boss.core.guarded, "the core changes form and stays shielded while it transforms")
+	check((boss.core.spiky or boss.core.shape != "") and boss.core.guarded, "the core changes form and stays shielded while it transforms")
 	boss._stage_time = Balance.BOSS_TRANSFORM_TIME
 	boss._physics_process(DT)
 	check(boss.stage == boss.Stage.CORE and not boss.core.guarded and boss.core.is_in_group("enemies"), "after transforming the core is open to attack")
 	boss.core.take_damage(Balance.BOSS_CORE_HP, Vector2.ZERO)
 	check(game.phase == game.Phase.GAME_OVER and game.cleared, "breaking the core clears the run")
+	game.free()
+
+
+# Look trials (T-20261213-001): every look keeps four pods, transforms into its own shape and opens the core.
+func test_every_boss_look_transforms() -> void:
+	var BossScript = load("res://scripts/boss.gd")
+	var before: String = BossScript.look
+	for look in ["AB", "A", "B", "C"]:
+		BossScript.look = look
+		var game = _boss_game()
+		var boss = game.boss
+		_finish_entry(game)
+		check(boss.live_pods().size() == Balance.BOSS_POD_COUNT, "look %s starts with every pod" % look)
+		for pod in boss.live_pods():
+			pod.take_damage(Balance.BOSS_POD_HP, Vector2.ZERO)
+		check(boss.stage == boss.Stage.TRANSFORM and (boss.core.spiky or boss.core.shape != ""), "look %s changes form" % look)
+		check(boss.core.sides % 2 == 1, "look %s keeps an odd number of corners" % look)
+		game.free()
+	BossScript.look = before
+
+
+# Every boss outline must fill (a polygon that fails to triangulate logs an error each frame and fails the bots).
+func test_boss_outlines_triangulate() -> void:
+	var part = load("res://scripts/boss_part.gd").new()
+	part.plate_orbit = 86.0
+	part.plate_inner = 64.0
+	part.plate_outer = 100.0
+	part.plate_span = 0.74
+	for shape in ["plate", "hull", "dart", "wing"]:
+		part.shape = shape
+		part.sides = 7
+		for unfold in [0.0, 0.25, 0.5, 1.0]:
+			part.unfold = unfold
+			check(Geometry2D.triangulate_polygon(part.outline(45.0)).size() > 0, "boss outline %s fills at unfold %.2f" % [shape, unfold])
+	part.free()
+
+
+# The edge mark for a boss off screen: none while it is well inside, on the inner edge pointing at it otherwise.
+func test_boss_mark_points_at_an_offscreen_boss() -> void:
+	var Hud = load("res://scripts/ui/hud.gd")
+	var centre := Vector2(640.0, 404.0)
+	check(Hud.boss_mark_place(Vector2(800.0, 400.0), centre) == null, "no mark while the boss is on screen")
+	var right: Array = Hud.boss_mark_place(Vector2(2000.0, 404.0), centre)
+	check(is_equal_approx(right[0].x, 1280.0 - Hud.BOSS_MARK_MARGIN) and is_equal_approx(right[0].y, 404.0), "a boss far right puts the mark on the right edge, level with it")
+	check(right[1].dot(Vector2.RIGHT) > 0.99, "the mark points at the boss")
+	var up: Array = Hud.boss_mark_place(Vector2(640.0, -500.0), centre)
+	check(up[0].y >= Hud.BOSS_MARK_FIELD.position.y, "a boss above stays under the top band")
+	check(Hud.boss_mark_place(Vector2(1270.0, 404.0), centre) != null, "a boss right at the edge already gets a mark")
+
+
+# Enemies launched by the armoured boss swing round to the far side of the player instead of coming straight in.
+func test_boss_sortie_flanks_the_player() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	_finish_entry(game)
+	boss._launch_sortie()
+	var launched: Array = []
+	for enemy in game.get_tree().get_nodes_in_group("enemies"):
+		if enemy.get("_sortie_time") != null and enemy._sortie_time > 0.0:
+			launched.append(enemy)
+	check(launched.size() > 0, "the boss launches enemies")
+	var away: Vector2 = (game.player.global_position - boss.global_position).normalized()
+	# Step each one only while it is still swinging round; afterwards it would simply chase.
+	for i in int(Balance.BOSS_SORTIE_TIME / DT) + 2:
+		for enemy in launched:
+			if is_instance_valid(enemy) and enemy._sortie_time > 0.0:
+				enemy._physics_process(DT)
+	var behind := 0
+	for enemy in launched:
+		if is_instance_valid(enemy) and (enemy.global_position - game.player.global_position).normalized().dot(away) > 0.5:
+			behind += 1
+	check(behind * 2 >= launched.size(), "most launched enemies end up on the player's far side from the boss")
 	game.free()
 
 

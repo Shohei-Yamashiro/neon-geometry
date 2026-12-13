@@ -21,8 +21,9 @@ const BOSS_TIME_BONUS_PER_SEC := 50
 const BOSS_PART_SCORE := 500
 
 # --- Boss: fixed strength. Four armour pods guard the core; once they are gone the core transforms and fights alone ---
-const BOSS_POD_COUNT := 4
-const BOSS_POD_HP := 2200
+# Five plates (odd, like every enemy shape; owner 2026-12-13). Their total health is the same as the four had.
+const BOSS_POD_COUNT := 5
+const BOSS_POD_HP := 1760
 const BOSS_CORE_HP := 5500
 const BOSS_POD_RADIUS := 32.0
 const BOSS_CORE_RADIUS := 60.0
@@ -58,6 +59,21 @@ const BOSS_DASH_WINDUP := 0.9
 const BOSS_DASH_SPEED := 760.0
 const BOSS_DASH_OVERSHOOT := 220.0
 # XP dropped by each pod and by the core.
+# Look trials (T-20261213-001): the armoured boss launches small enemies that swing round to the player's far side.
+const BOSS_SORTIE_INTERVAL := 6.0
+const BOSS_SORTIE_COUNT := 5
+const BOSS_SORTIE_TIME := 3.5
+const BOSS_SORTIE_REACH := 210.0
+const BOSS_SORTIE_SPEED := 300.0
+# The runway lights on the plates (the three bars) run outwards this long before a launch; enemies leave
+# from the outer end of a runway.
+const BOSS_SORTIE_WARN := 0.7
+# Armour is heavy and slow; the bare core is quick and circles the player.
+const BOSS_HEAVY_SPEED := 36.0
+const BOSS_HEAVY_DRIFT := 16.0
+const BOSS_SWIFT_SPEED := 190.0
+const BOSS_SWIFT_ORBIT := 210.0
+const BOSS_SWIFT_DASH_INTERVAL := 3.2
 const BOSS_POD_XP := 20
 const BOSS_CORE_XP := 60
 # Level-ups after everything is maxed: heal if hurt, otherwise this many points.
@@ -338,6 +354,8 @@ const SHARD_RADIUS := 90.0
 const SHARD_KNOCK := 4.0
 # The well picks the densest group within this distance of the player.
 const GRAVITY_RANGE := 420.0
+# Wells never open this close to the player, so they do not drag a crowd onto the ship (owner 2026-12-13).
+const GRAVITY_MIN_RANGE := 180.0
 const GRAVITY_LIFE := 2.5
 const GRAVITY_TICK := 0.25
 # Pull reaches past the damage circle by this factor.
@@ -359,7 +377,8 @@ const SHUTTLE_RETURN_ACCEL := 2600.0
 const SHUTTLE_TURN_PAUSE := 0.08
 const SHUTTLE_SIZE := 13.0
 const SHUTTLE_SPECIAL_SIZE := 19.0
-const STRIKE_RANGE := 520.0
+# Narrowed from 520 so strikes land on the crowds closing in, not past the screen edge (owner 2026-12-13).
+const STRIKE_RANGE := 380.0
 const STRIKE_DELAY := 0.7
 const STRIKE_STUN := 0.6
 # Extra strikes keep this many radii away from the ones already marked.

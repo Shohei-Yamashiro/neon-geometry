@@ -85,12 +85,14 @@ func enemies_in_circle(at: Vector2, radius: float) -> Array:
 # `radius` of it. Spots closer than `spacing` to one in `avoid` are skipped. Returns null when nothing fits.
 # Counting the crowd around every enemy grows with the square of the horde, so past DENSEST_SAMPLES
 # candidates only an even spread of them is tried: in a crowd that size some sample always sits in the thick of it.
-func densest_spot(reach: float, radius: float, avoid: Array = [], spacing := 0.0) -> Variant:
+# `min_reach` keeps spots at least that far from the player (a safety zone round the ship).
+func densest_spot(reach: float, radius: float, avoid: Array = [], spacing := 0.0, min_reach := 0.0) -> Variant:
 	var origin := player.global_position
 	var candidates := PackedVector2Array()
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var at: Vector2 = node.global_position
-		if origin.distance_squared_to(at) > reach * reach:
+		var dist_sq := origin.distance_squared_to(at)
+		if dist_sq > reach * reach or dist_sq < min_reach * min_reach:
 			continue
 		var taken := false
 		for other: Vector2 in avoid:

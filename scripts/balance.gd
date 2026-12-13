@@ -354,6 +354,8 @@ const SHARD_RADIUS := 90.0
 const SHARD_KNOCK := 4.0
 # The well picks the densest group within this distance of the player.
 const GRAVITY_RANGE := 420.0
+# Wells never open this close to the player, so they do not drag a crowd onto the ship (owner 2026-12-13).
+const GRAVITY_MIN_RANGE := 180.0
 const GRAVITY_LIFE := 2.5
 const GRAVITY_TICK := 0.25
 # Pull reaches past the damage circle by this factor.
@@ -375,7 +377,8 @@ const SHUTTLE_RETURN_ACCEL := 2600.0
 const SHUTTLE_TURN_PAUSE := 0.08
 const SHUTTLE_SIZE := 13.0
 const SHUTTLE_SPECIAL_SIZE := 19.0
-const STRIKE_RANGE := 520.0
+# Narrowed from 520 so strikes land on the crowds closing in, not past the screen edge (owner 2026-12-13).
+const STRIKE_RANGE := 380.0
 const STRIKE_DELAY := 0.7
 const STRIKE_STUN := 0.6
 # Extra strikes keep this many radii away from the ones already marked.

@@ -1771,6 +1771,10 @@ func test_densest_spot_stays_on_the_crowd_in_a_large_horde() -> void:
 	var second: Variant = weapon.densest_spot(420.0, 60.0, [spot], 150.0)
 	check(second != null and (second as Vector2).distance_to(spot) >= 150.0, "an avoided spot should not be picked again")
 	check(weapon.densest_spot(50.0, 60.0) == null, "nothing in reach gives no spot")
+	var far: Variant = weapon.densest_spot(420.0, 60.0, [], 0.0, 2000.0)
+	check(far == null, "a safety zone wider than the reach leaves no spot")
+	var outside: Variant = weapon.densest_spot(420.0, 60.0, [], 0.0, 300.0)
+	check(outside != null and (outside as Vector2).distance_to(game.player.global_position) >= 300.0, "a crowd inside the safety zone is passed over for one outside it")
 	game.free()
 
 

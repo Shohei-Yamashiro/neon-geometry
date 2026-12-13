@@ -5,7 +5,9 @@ const WING_ANGLES := [0.42, 0.66, 0.9, 1.12]
 const WING_LENGTHS := [1.0, 0.92, 0.8, 0.64]
 const FLARE_TIME := 0.45
 const KNOCK := 18.0
-# The deployed wings swing around the sides to the front, hold, then swing back behind.
+# The deployed wings swing around the sides to the front and hold. Rather than swinging back, which split
+# the two wings apart whenever the ship turned hard (owner, 2026-12-13), they dissolve into light there
+# while a fresh pair grows out behind the current nose.
 const SWEEP_TIME := 0.5
 const SWEEP_OUT := 0.16
 const SWEEP_HOLD := 0.24
@@ -14,6 +16,8 @@ const SWEEP_HIT_AT := 0.11
 const SWEEP_CROSS_AT := 0.16
 const SWEEP_CROSS_CONE := 0.45
 const SWEEP_KNOCK := 30.0
+const SWEEP_FADE_END := 0.34
+const SWEEP_REGROW_AT := 0.3
 # Feather angles away from straight ahead once the wings have closed in front;
 # negative means the inner feathers cross past the centre line.
 const SWEEP_FRONT := -0.14
@@ -108,19 +112,40 @@ func _update_sweep(delta: float) -> void:
 	if before < SWEEP_CROSS_AT and _sweep_t >= SWEEP_CROSS_AT:
 		var cross := maxi(1, int(round(float(damage) * Balance.WINGS_CROSS_RATIO)))
 		_hit_cone(cross, SWEEP_KNOCK * 0.5, -_sweep_dir, reach, SWEEP_CROSS_CONE)
+	# The front pair breaks up into motes as it starts to fade.
+	if before < SWEEP_HOLD and _sweep_t >= SWEEP_HOLD and fx and _deploy > 0.3:
+		for feather in _front_feathers():
+			fx.burst(feather[2], Palette.hdr(Palette.NOVA, 1.4), 2, 70.0)
 	if _sweep_t >= SWEEP_TIME:
 		_sweep_t = -1.0
 
 
-# 0 = wings behind, 1 = wings closed in front.
-func _sweep_amount() -> float:
+# How far the front pair has swung: 0 = behind, 1 = closed in front. It never swings back.
+func _swing() -> float:
 	if _sweep_t < 0.0:
 		return 0.0
 	if _sweep_t < SWEEP_OUT:
 		return ease(_sweep_t / SWEEP_OUT, 0.5)
-	if _sweep_t < SWEEP_HOLD:
+	return 1.0
+
+
+# How much of the front pair is still there: it fades out after the hold.
+func _front_alpha() -> float:
+	if _sweep_t < 0.0:
+		return 0.0
+	return 1.0 - smoothstep(SWEEP_HOLD, SWEEP_FADE_END, _sweep_t)
+
+
+# How grown the pair behind the nose is: gone while the sweep is out front, regrown by its end.
+func _regrow() -> float:
+	if _sweep_t < 0.0:
 		return 1.0
-	return 1.0 - smoothstep(SWEEP_HOLD, SWEEP_TIME, _sweep_t)
+	return ease(clampf((_sweep_t - SWEEP_REGROW_AT) / (SWEEP_TIME - SWEEP_REGROW_AT), 0.0, 1.0), 0.5)
+
+
+# 0 = wings behind, 1 = wings closed in front.
+func _sweep_amount() -> float:
+	return _swing() * _front_alpha()
 
 
 func _reach() -> float:
@@ -157,13 +182,32 @@ func _feather(dir: Vector2, reach: float, index: int) -> Array:
 	]
 
 
+# Both pairs that are showing: the sweeping pair in front, then the one behind the nose.
 func _feathers() -> Array:
 	var result: Array = []
-	var swing := _sweep_amount()
-	var length := _reach() * 1.08 * _deploy * lerpf(1.0, Balance.WINGS_SWEEP_REACH, swing)
-	var open := lerpf(0.35, 1.0, _deploy)
-	# Swung forward, the wings hold the sweep's direction; folding back, they rejoin the nose.
-	var base_angle := lerp_angle(_wing_dir.angle(), _sweep_dir.angle(), swing)
+	if _front_alpha() > 0.0:
+		result.append_array(_front_feathers())
+	if _regrow() > 0.0:
+		result.append_array(_back_feathers())
+	return result
+
+
+# The sweeping pair stays on the sweep's direction from start to finish, so it is always symmetric.
+func _front_feathers() -> Array:
+	var swing := _swing()
+	var dissolve := 1.0 - _front_alpha()
+	var length := _reach() * 1.08 * _deploy * lerpf(1.0, Balance.WINGS_SWEEP_REACH, swing) * (1.0 + 0.2 * dissolve)
+	return _wing_pair(_sweep_dir.angle(), swing, length, lerpf(0.35, 1.0, _deploy))
+
+
+func _back_feathers() -> Array:
+	var grow := _regrow()
+	var length := _reach() * 1.08 * _deploy * grow
+	return _wing_pair(_wing_dir.angle(), 0.0, length, lerpf(0.35, 1.0, _deploy) * lerpf(0.4, 1.0, grow))
+
+
+func _wing_pair(base_angle: float, swing: float, length: float, open: float) -> Array:
+	var result: Array = []
 	for side in [-1.0, 1.0]:
 		for i in _feather_count():
 			var behind: float = WING_ANGLES[i] * open + 0.06 * sin(_time * 5.0 + float(i) * 1.3)
@@ -178,8 +222,13 @@ func _draw() -> void:
 	var pulse := 0.85 + 0.15 * sin(_time * 4.0)
 	# Nearly folded feathers collapse into slivers that fail to triangulate.
 	if _deploy >= 0.08:
-		var glow := 1.0 + 0.8 * _sweep_amount()
-		_draw_feathers(_feathers(), _deploy * pulse * glow, _deploy * glow)
+		var front := _front_alpha()
+		if front > 0.0:
+			var glow := (1.0 + 0.8 * _swing()) * front
+			_draw_feathers(_front_feathers(), _deploy * pulse * glow, _deploy * glow)
+		var grow := _regrow()
+		if grow > 0.05:
+			_draw_feathers(_back_feathers(), _deploy * pulse * grow, _deploy * grow)
 	if _sweep_t >= 0.0:
 		# A crescent in front that lights up with the swing, from both ends in to the centre, and fades
 		# out in the same order (owner, 2026-12-13). Soft across its width so it reads as light.

@@ -2063,6 +2063,30 @@ func test_turning_mid_sweep_keeps_the_closed_wings_where_they_swept() -> void:
 	game.free()
 
 
+func test_turning_hard_after_the_sweep_never_splits_the_wings() -> void:
+	# Swinging the closed wings back split them apart on a hard turn (owner, 2026-12-13): now the front pair
+	# fades where it closed and a new pair grows behind the nose, so no tip ever crosses to the new front.
+	var game = _new_game()
+	game.player.facing = Vector2.RIGHT
+	game._add_weapon("wings")
+	var wings = game.weapons["wings"]
+	wings.level = Balance.SPECIAL_STAGE
+	wings._deploy = 1.0
+	wings._wing_dir = -game.player.facing
+	wings._start_sweep()
+	game.player.facing = Vector2.LEFT
+	wings._wing_dir = -game.player.facing
+	var t: float = wings.SWEEP_HOLD
+	var worst := INF
+	while t < wings.SWEEP_TIME + 0.05:
+		wings._sweep_t = t if t < wings.SWEEP_TIME else -1.0
+		for feather in wings._feathers():
+			worst = minf(worst, (feather[2] - game.player.global_position).x)
+		t += 1.0 / 60.0
+	check(worst > 0.0, "every wing tip stays on the old front / new back side, worst x %.1f" % worst)
+	game.free()
+
+
 func test_sweep_crescent_lights_from_the_ends_in_and_fades_the_same_way() -> void:
 	var game = _new_game()
 	game._add_weapon("wings")

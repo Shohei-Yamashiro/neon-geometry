@@ -3,7 +3,7 @@ extends SceneTree
 # Look trials of the boss side by side (T-20261213-001): the armoured boss launching enemies, one pod broken,
 # the change of form, and the bare core darting about. Only the boss and the enemies it launches are kept on
 # screen so the shapes read; the player has no weapon, cannot die and stands still, and the pods are broken by script.
-# Usage: godot --path <project> --fixed-fps 60 -s res://tests/visual/boss_looks.gd -- <A|B|C> <out_dir>
+# Usage: godot --path <project> --fixed-fps 60 -s res://tests/visual/boss_looks.gd -- <AB|A|B|C> <out_dir>
 
 var game
 var frame := 0
@@ -15,7 +15,7 @@ var _placed := false
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	seed(3)
-	load("res://scripts/boss.gd").look = args[0] if args.size() > 0 else "A"
+	load("res://scripts/boss.gd").look = args[0] if args.size() > 0 else "AB"
 	if args.size() > 1:
 		out_dir = args[1]
 	load("res://scripts/score_store.gd").persist = false

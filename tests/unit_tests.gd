@@ -2537,7 +2537,7 @@ func test_breaking_every_pod_transforms_the_core() -> void:
 func test_every_boss_look_transforms() -> void:
 	var BossScript = load("res://scripts/boss.gd")
 	var before: String = BossScript.look
-	for look in ["A", "B", "C"]:
+	for look in ["AB", "A", "B", "C"]:
 		BossScript.look = look
 		var game = _boss_game()
 		var boss = game.boss

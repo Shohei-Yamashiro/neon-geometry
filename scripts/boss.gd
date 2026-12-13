@@ -17,10 +17,11 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 # Look trial (T-20261213-001), shown to the owner side by side:
 #   "A" fortress: four armour plates close round the core like a shell; bare, the core is a slim arrowhead.
 #   "B" carrier: a wide hull with four hangar pods that launch the small enemies; bare, it folds into swept wings.
+#   "AB" (the owner's pick, 2026-12-13): the fortress shell first, the swept wings once bare.
 #   "C" rings: two counter-turning rings carry the pods; bare, the rings fold into a spinning five-point star.
 # Every look is heavy and slow while armoured, launches enemies that swing round behind the player, and turns
 # quick once bare (circles the player, charges more often, leaves afterimages).
-static var look := "A"
+static var look := "AB"
 const TRAIL_POINTS := 7
 
 signal pod_broken(at: Vector2)
@@ -79,7 +80,7 @@ func _ready() -> void:
 		var pod: Node2D = PartScript.new()
 		pod.guarded = true
 		pod.setup("boss_pod", Balance.BOSS_POD_HP, Balance.BOSS_POD_RADIUS, 5, Palette.ENEMIES[0], Balance.BOSS_POD_CONTACT_DAMAGE)
-		if look == "A":
+		if look == "A" or look == "AB":
 			pod.shape = "plate"
 			pod.plate_orbit = 86.0
 			pod.plate_inner = 64.0
@@ -118,7 +119,7 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if stage == Stage.DEAD or _player == null:
 		return
-	_pod_angle += Balance.BOSS_POD_SPIN * delta * (0.35 if look == "A" else 1.0)
+	_pod_angle += Balance.BOSS_POD_SPIN * delta * (0.35 if look == "A" or look == "AB" else 1.0)
 	_ring_angle += delta * 0.5
 	_place_pods(delta)
 	_update_trail(delta)
@@ -164,7 +165,7 @@ func _place_pods(delta: float) -> void:
 		if not is_instance_valid(pod):
 			continue
 		match look:
-			"A":
+			"A", "AB":
 				var angle_a := _pod_angle + TAU * float(i) / float(alive_pods)
 				pod.position = Vector2.from_angle(angle_a) * pod.plate_orbit
 				pod.rotation = angle_a
@@ -300,7 +301,7 @@ func _transform() -> void:
 			core.shape = "dart"
 			core.radius = Balance.BOSS_CORE_RADIUS * 0.75
 			core.sides = 3
-		"B":
+		"B", "AB":
 			core.shape = "wing"
 			core.radius = Balance.BOSS_CORE_RADIUS * 0.75
 			core.sides = 5

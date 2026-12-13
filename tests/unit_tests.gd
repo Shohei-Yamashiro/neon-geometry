@@ -2563,9 +2563,10 @@ func test_boss_sortie_flanks_the_player() -> void:
 			launched.append(enemy)
 	check(launched.size() > 0, "the boss launches enemies")
 	var away: Vector2 = (game.player.global_position - boss.global_position).normalized()
-	for i in int(Balance.BOSS_SORTIE_TIME / DT):
+	# Step each one only while it is still swinging round; afterwards it would simply chase.
+	for i in int(Balance.BOSS_SORTIE_TIME / DT) + 2:
 		for enemy in launched:
-			if is_instance_valid(enemy):
+			if is_instance_valid(enemy) and enemy._sortie_time > 0.0:
 				enemy._physics_process(DT)
 	var behind := 0
 	for enemy in launched:

@@ -222,8 +222,11 @@ func _update_sortie(delta: float, to_player: Vector2, pace: float) -> void:
 		_sortie_time = 0.0
 		return
 	var step := Balance.BOSS_SORTIE_SPEED * delta * pace
-	# Turn the shorter way unless the launch picked a side (the two halves of a launch split around the player).
-	var turn := _sortie_side if absf(gap) > PI * 0.6 else signf(gap)
+	if _sortie_time > Balance.BOSS_SORTIE_TIME - delta * 1.5 and absf(gap) < PI * 0.92:
+		# On the first step, go round the shorter way; only those launched straight behind the player keep the
+		# side the launch gave them (so a launch splits around the player).
+		_sortie_side = signf(gap)
+	var turn := _sortie_side if absf(gap) > 1.0 else signf(gap)
 	angle += turn * step / maxf(r, 60.0)
 	r = move_toward(r, _sortie_reach, step * 0.6)
 	global_position = _player.global_position + Vector2.from_angle(angle) * r

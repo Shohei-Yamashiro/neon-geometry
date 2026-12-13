@@ -47,6 +47,8 @@ func _process(_delta: float) -> bool:
 		if not _placed:
 			boss.global_position = game.player.global_position + Vector2(290, 30)
 			_placed = true
+		if boss.stage == boss.Stage.ARMOR and boss._sortie_cd < 0.12 and t > 3.0:
+			_shot("0_hatch")
 		if t >= 6.3:
 			_shot("1_armor")
 		if t >= 7.0 and boss.live_pods().size() == 4:
@@ -56,7 +58,9 @@ func _process(_delta: float) -> bool:
 		if t >= 9.5 and boss.stage == boss.Stage.ARMOR:
 			for pod in boss.live_pods():
 				pod.take_damage(999999)
-		if boss.stage == boss.Stage.TRANSFORM and boss._stage_time >= 0.6:
+		if boss.stage == boss.Stage.TRANSFORM and boss._stage_time >= 0.35:
+			_shot("3a_shards")
+		if boss.stage == boss.Stage.TRANSFORM and boss._stage_time >= 0.8:
 			_shot("3_transform")
 		if boss.stage == boss.Stage.CORE and boss._stage_time >= 1.2 and boss._dash_state == 0:
 			_shot("4_core")

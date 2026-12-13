@@ -64,6 +64,9 @@ const BOSS_SORTIE_COUNT := 6
 const BOSS_SORTIE_TIME := 3.5
 const BOSS_SORTIE_REACH := 210.0
 const BOSS_SORTIE_SPEED := 300.0
+# The gaps between the armour plates glow this long before a launch; enemies leave from this far out.
+const BOSS_SORTIE_WARN := 0.7
+const BOSS_HATCH_REACH := 108.0
 # Armour is heavy and slow; the bare core is quick and circles the player.
 const BOSS_HEAVY_SPEED := 36.0
 const BOSS_HEAVY_DRIFT := 16.0

@@ -141,6 +141,10 @@ func _physics_process(delta: float) -> void:
 				_launch_sortie()
 		Stage.TRANSFORM:
 			core.rotation += delta * (8.0 if look == "C" else 0.0)
+			if core.shape == "wing":
+				# The wings open once the shell's shards have cleared the core.
+				core.unfold = clampf((_stage_time / Balance.BOSS_TRANSFORM_TIME - 0.25) / 0.6, 0.0, 1.0)
+				core.queue_redraw()
 			if _stage_time >= Balance.BOSS_TRANSFORM_TIME:
 				_set_stage(Stage.CORE)
 				core.set_guarded(false)
@@ -303,6 +307,7 @@ func _transform() -> void:
 			core.sides = 3
 		"B", "AB":
 			core.shape = "wing"
+			core.unfold = 0.0 if look == "AB" else 1.0
 			core.radius = Balance.BOSS_CORE_RADIUS * 0.75
 			core.sides = 5
 		_:
@@ -352,6 +357,10 @@ func _draw() -> void:
 			_draw_rings(appear)
 	if stage == Stage.CORE:
 		_draw_trail()
+	if stage == Stage.ARMOR and _shell_look() and _sortie_cd < Balance.BOSS_SORTIE_WARN:
+		_draw_hatches(1.0 - _sortie_cd / Balance.BOSS_SORTIE_WARN)
+	if stage == Stage.TRANSFORM and core.shape == "wing" and look == "AB":
+		_draw_shell_shards(_stage_time / Balance.BOSS_TRANSFORM_TIME)
 	if stage == Stage.ENTER:
 		var ring := Palette.hdr(CORE_COLOR, 1.4)
 		ring.a = 1.0 - appear
@@ -434,8 +443,13 @@ func _launch_sortie() -> void:
 		return
 	var away := (_player.global_position - global_position).normalized()
 	var origins: Array[Vector2] = []
-	for pod in live_pods():
-		origins.append(pod.global_position + (pod.global_position - global_position).normalized() * pod.radius)
+	if _shell_look():
+		# Out through the gaps between the plates (they glow just before, see _draw_hatches).
+		for i in Balance.BOSS_POD_COUNT:
+			origins.append(global_position + _hatch_dir(i) * Balance.BOSS_HATCH_REACH)
+	else:
+		for pod in live_pods():
+			origins.append(pod.global_position + (pod.global_position - global_position).normalized() * pod.radius)
 	if origins.is_empty():
 		origins.append(global_position)
 	var fx := get_tree().get_first_node_in_group("fx")
@@ -489,3 +503,39 @@ func _draw_trail() -> void:
 		for p in pts:
 			turned.append(at + p.rotated(_trail_angles[i]))
 		draw_polyline(Palette.closed(turned), col, 2.0)
+
+
+func _shell_look() -> bool:
+	return look == "A" or look == "AB"
+
+
+# The middle of the gap after plate i, as it turns with the plates.
+func _hatch_dir(i: int) -> Vector2:
+	return Vector2.from_angle(_pod_angle + TAU * (float(i) + 0.5) / float(Balance.BOSS_POD_COUNT))
+
+
+# The gaps light up from the core outwards before the small enemies come out of them.
+func _draw_hatches(k: float) -> void:
+	var col := Palette.hdr(ARMOR_COLOR, 1.2 + 1.2 * k)
+	col.a = 0.4 + 0.6 * k
+	for i in Balance.BOSS_POD_COUNT:
+		var dir := _hatch_dir(i)
+		var side := dir.orthogonal() * 4.0
+		var start := dir * 62.0
+		var end := dir * lerpf(62.0, Balance.BOSS_HATCH_REACH, k)
+		draw_colored_polygon(PackedVector2Array([start - side, end - side, end + side, start + side]), col)
+
+
+# The bare core's heptagon shell breaks into its seven edges, which fly outwards and fade.
+func _draw_shell_shards(k: float) -> void:
+	var pts := Palette.regular_polygon(7, Balance.BOSS_CORE_RADIUS, -PI / 2.0)
+	var col := Palette.hdr(ARMOR_COLOR, 1.6)
+	col.a = clampf(1.0 - k * 1.2, 0.0, 1.0)
+	var push := Balance.BOSS_CORE_RADIUS * 2.2 * (1.0 - pow(1.0 - clampf(k, 0.0, 1.0), 2.0))
+	for i in 7:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % 7]
+		var mid := (a + b) * 0.5
+		var off := mid.normalized() * push
+		var spin := k * 1.5 * (1.0 if i % 2 == 0 else -1.0)
+		draw_line(off + mid + (a - mid).rotated(spin), off + mid + (b - mid).rotated(spin), col, 3.5)

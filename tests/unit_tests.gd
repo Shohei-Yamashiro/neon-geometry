@@ -493,17 +493,15 @@ func test_camera_trauma_caps_and_decays() -> void:
 	camera.free()
 
 
-func test_minor_shakes_stay_small_and_never_cut_a_big_one() -> void:
-	var camera := CameraRig.new()
-	root.add_child(camera)
-	for i in 40:
-		camera.add_minor_trauma(0.05)
-	check(is_equal_approx(camera.trauma, CameraRig.MINOR_SHAKE_CAP), "many kills at once stay at the minor cap, got %.2f" % camera.trauma)
-	camera.add_trauma(0.45)
-	var hit := camera.trauma
-	camera.add_minor_trauma(0.05)
-	check(camera.trauma == hit, "a minor shake never lowers a hit's shake")
-	camera.free()
+func test_kills_do_not_shake_the_screen() -> void:
+	var game = _new_game()
+	game.camera.trauma = 0.0
+	for i in 30:
+		game._on_enemy_died(game.player.global_position + Vector2(100, 0), 1, 10)
+	check(game.camera.trauma == 0.0, "kills should not shake the screen")
+	game._on_player_hurt(10)
+	check(game.camera.trauma > 0.3, "a hit still shakes it")
+	game.free()
 
 
 func test_camera_leads_and_holds_when_stopped() -> void:
@@ -2065,15 +2063,50 @@ func test_turning_mid_sweep_keeps_the_closed_wings_where_they_swept() -> void:
 	game.free()
 
 
+func test_sweep_crescent_lights_from_the_ends_in_and_fades_the_same_way() -> void:
+	var game = _new_game()
+	game._add_weapon("wings")
+	var wings = game.weapons["wings"]
+	wings._start_sweep()
+	wings._sweep_t = wings.SWEEP_OUT * 0.3
+	check(wings.arc_light(1.0) > 0.5 and wings.arc_light(0.0) == 0.0, "the ends light first, the centre is still dark")
+	wings._sweep_t = wings.SWEEP_OUT + wings.ARC_RISE
+	check(wings.arc_light(0.0) > 0.9 and wings.arc_light(1.0) < wings.arc_light(0.0), "the centre lights last and the ends are already fading")
+	wings._sweep_t = wings.SWEEP_OUT + wings.ARC_RISE + wings.ARC_FADE
+	check(wings.arc_light(0.0) == 0.0 and wings.arc_light(1.0) == 0.0, "the crescent is gone before the sweep ends")
+	check(wings.SWEEP_OUT + wings.ARC_RISE + wings.ARC_FADE <= wings.SWEEP_TIME, "the crescent fits in the sweep")
+	game.free()
+
+
+func test_low_hp_keeps_the_band_red_and_pulses_the_haze() -> void:
+	var game = _new_game()
+	var hud = game.hud_layer
+	game.player.hp = game.player.max_hp * 0.25
+	hud.refresh(game)
+	var levels: Array[float] = []
+	for i in 100:
+		hud._process(DT)
+		levels.append(hud._hurt_haze.modulate.a)
+	check(hud._hurt_tint.visible and is_equal_approx(hud._band_level, hud.LOW_BAND), "low HP keeps the band red")
+	check(levels.min() >= hud.LOW_HAZE_MIN - 0.01 and levels.max() > hud.LOW_HAZE_MAX - 0.05, "the haze pulses between its bounds, %.2f..%.2f" % [levels.min(), levels.max()])
+	game.player.hp = game.player.max_hp
+	hud.refresh(game)
+	hud._process(DT)
+	check(not hud._hurt_tint.visible and not hud._hurt_haze.visible, "healing clears the band and haze")
+	game.free()
+
+
 func test_a_hit_tints_and_shakes_the_top_band() -> void:
 	var game = _new_game()
 	var hud = game.hud_layer
 	check(hud.hurt_strength() == 0.0, "no tint before a hit")
 	game._on_player_hurt(10)
 	check(hud.hurt_strength() > 0.9, "a hit lights the band at once")
+	hud._process(DT)
+	check(hud._hurt_haze.visible and hud._hurt_haze.modulate.a > 0.8, "a hit hazes the screen edges red")
 	for i in 40:
 		hud._process(DT)
-	check(hud.hurt_strength() == 0.0, "the tint fades within HURT_TIME")
+	check(hud.hurt_strength() == 0.0 and not hud._hurt_haze.visible, "the tint and haze fade within HURT_TIME")
 	game.free()
 
 

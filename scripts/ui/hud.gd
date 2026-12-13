@@ -14,6 +14,15 @@ const WARNING_TIME := 2.5
 const HURT_TIME := 0.5
 const HURT_TINT := Color(1.0, 0.12, 0.18, 0.38)
 const HURT_SHAKE := Vector2(7.0, 4.0)
+# A faint red haze along the screen edges on the same beat, fading inward (owner, 2026-12-13).
+const HURT_HAZE := Color(1.0, 0.1, 0.15, 0.3)
+const HURT_HAZE_DEPTH := 36.0
+# At low HP the band stays red and the edge haze pulses slowly until the player heals (owner, 2026-12-13).
+const LOW_HP_RATIO := 0.3
+const LOW_PULSE_PERIOD := 1.6
+const LOW_BAND := 0.5
+const LOW_HAZE_MIN := 0.2
+const LOW_HAZE_MAX := 0.85
 
 var _time_color := Color(0, 0, 0, 0)
 var _boss_bar: Control
@@ -21,6 +30,10 @@ var _boss_ratio := 1.0
 var _warning: Label
 var _hurt := 0.0
 var _hurt_tint: Control
+var _hurt_haze: Control
+var _low_hp := false
+var _pulse_time := 0.0
+var _band_level := 0.0
 # Its own generator: the global one drives spawns, and the band's shake must not change the run.
 var _shake_rng := RandomNumberGenerator.new()
 
@@ -51,6 +64,13 @@ func _ready() -> void:
 	_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_warning.visible = false
 	$Root.add_child(_warning)
+	_hurt_haze = Control.new()
+	_hurt_haze.size = Vector2(1280.0, 720.0)
+	_hurt_haze.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hurt_haze.visible = false
+	_hurt_haze.draw.connect(_draw_hurt_haze)
+	$Root.add_child(_hurt_haze)
+	$Root.move_child(_hurt_haze, 0)
 	_hurt_tint = Control.new()
 	_hurt_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hurt_tint.size = Vector2(1280.0, 120.0)
@@ -68,20 +88,54 @@ func hurt_strength() -> float:
 	return k * k
 
 
+func set_low_hp(low: bool) -> void:
+	if low and not _low_hp:
+		_pulse_time = 0.0
+	_low_hp = low
+
+
+func low_haze_level() -> float:
+	if not _low_hp:
+		return 0.0
+	var wave := 0.5 - 0.5 * cos(TAU * _pulse_time / LOW_PULSE_PERIOD)
+	return lerpf(LOW_HAZE_MIN, LOW_HAZE_MAX, wave)
+
+
 func _process(delta: float) -> void:
-	if _hurt <= 0.0:
+	if _hurt <= 0.0 and not _low_hp and not _hurt_haze.visible:
 		return
 	_hurt = maxf(0.0, _hurt - delta)
+	if _low_hp:
+		_pulse_time += delta
 	var k := hurt_strength()
 	offset = Vector2(_shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.x, _shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.y) * k
-	_hurt_tint.visible = k > 0.0
+	_band_level = maxf(k, LOW_BAND if _low_hp else 0.0)
+	var haze := maxf(k, low_haze_level())
+	_hurt_tint.visible = _band_level > 0.0
+	_hurt_haze.visible = haze > 0.0
+	# The haze holds still: only the band shakes.
+	_hurt_haze.position = -offset
+	_hurt_haze.modulate.a = haze
 	_hurt_tint.queue_redraw()
+
+
+# Four mitred strips, so the corners join without doubling up.
+func _draw_hurt_haze() -> void:
+	var outer := Rect2(Vector2.ZERO, _hurt_haze.size)
+	var inner := outer.grow(-HURT_HAZE_DEPTH)
+	var o := [outer.position, Vector2(outer.end.x, outer.position.y), outer.end, Vector2(outer.position.x, outer.end.y)]
+	var n := [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]
+	var edge := HURT_HAZE
+	var clear := Color(HURT_HAZE, 0.0)
+	for i in 4:
+		var j := (i + 1) % 4
+		_hurt_haze.draw_polygon(PackedVector2Array([o[i], o[j], n[j], n[i]]), PackedColorArray([edge, edge, clear, clear]))
 
 
 # Over the band, then fading out just below it like the band's own shadow.
 func _draw_hurt_tint() -> void:
 	var tint := HURT_TINT
-	tint.a *= hurt_strength()
+	tint.a *= _band_level
 	_hurt_tint.draw_rect(Rect2(0.0, 0.0, 1280.0, 88.0), tint)
 	var clear := tint
 	clear.a = 0.0
@@ -92,6 +146,7 @@ func _draw_hurt_tint() -> void:
 func refresh(game) -> void:
 	var xp_ratio := float(game.xp) / float(maxi(1, game.xp_to_next))
 	_status.set_values(game.level, xp_ratio, int(game.player.hp), int(game.player.max_hp), game.elapsed)
+	set_low_hp(game.player.hp > 0 and game.player.hp <= game.player.max_hp * LOW_HP_RATIO)
 	_refresh_boss(game)
 	if not game.boss_active():
 		_refresh_clock(game)

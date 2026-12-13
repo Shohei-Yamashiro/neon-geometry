@@ -2551,6 +2551,22 @@ func test_every_boss_look_transforms() -> void:
 	BossScript.look = before
 
 
+# Every boss outline must fill (a polygon that fails to triangulate logs an error each frame and fails the bots).
+func test_boss_outlines_triangulate() -> void:
+	var part = load("res://scripts/boss_part.gd").new()
+	part.plate_orbit = 86.0
+	part.plate_inner = 64.0
+	part.plate_outer = 100.0
+	part.plate_span = 0.74
+	for shape in ["plate", "hull", "dart", "wing"]:
+		part.shape = shape
+		part.sides = 7
+		for unfold in [0.0, 0.25, 0.5, 1.0]:
+			part.unfold = unfold
+			check(Geometry2D.triangulate_polygon(part.outline(45.0)).size() > 0, "boss outline %s fills at unfold %.2f" % [shape, unfold])
+	part.free()
+
+
 # Enemies launched by the armoured boss swing round to the far side of the player instead of coming straight in.
 func test_boss_sortie_flanks_the_player() -> void:
 	var game = _boss_game()

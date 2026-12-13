@@ -151,7 +151,7 @@ func outline(r: float) -> PackedVector2Array:
 			return PackedVector2Array([Vector2(r * 1.25, 0.0), Vector2(-r * 0.8, r * 0.75), Vector2(-r * 0.8, -r * 0.75)])
 		"wing":
 			# Swept wings: five corners, the hangar booms folded back. While unfolding, the wings open sideways.
-			var span := lerpf(0.3, 1.05, unfold)
+			var span := lerpf(0.5, 1.05, unfold)
 			return PackedVector2Array([Vector2(r * lerpf(0.7, 1.2, unfold), 0.0), Vector2(-r * 0.9, r * span), Vector2(-r * 0.4, r * 0.28), Vector2(-r * 0.4, -r * 0.28), Vector2(-r * 0.9, -r * span)])
 	if not spiky:
 		return Palette.regular_polygon(sides, r, -PI / 2.0)

@@ -523,6 +523,8 @@ func _draw_hatches(k: float) -> void:
 		var side := dir.orthogonal() * 4.0
 		var start := dir * 62.0
 		var end := dir * lerpf(62.0, Balance.BOSS_HATCH_REACH, k)
+		if start.distance_to(end) < 1.0:
+			continue
 		draw_colored_polygon(PackedVector2Array([start - side, end - side, end + side, start + side]), col)
 
 

@@ -519,8 +519,9 @@ const LASER_SHOW := 0.32
 # --- Experience ---
 const XP_FIRST := 5
 const XP_STEP := 3
-# Steep enough that a full build (43 picks) comes together near the boss, not a minute before it.
-const XP_CURVE := 0.16
+# A little steeper than the first release (0.12): it offsets the stronger weapons and passives of T-20261213-002,
+# keeping the bot clear rate where the owner tuned it (680 runs each at 0.16, 0.19 and 0.22).
+const XP_CURVE := 0.19
 
 # --- Enemies: kind -> stats. Weak triangles dominate early, tougher shapes join later ---
 const ENEMY_KINDS := {

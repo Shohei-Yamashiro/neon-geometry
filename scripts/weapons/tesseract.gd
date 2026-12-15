@@ -93,7 +93,9 @@ func _hold(cube: Dictionary) -> void:
 	for enemy in enemies_in_circle(at, r):
 		var offset: Vector2 = enemy.global_position - at
 		var out := offset.normalized() if offset.length_squared() > 0.01 else (cube["dir"] as Vector2)
-		enemy.global_position = at + out * (r + float(enemy.radius))
+		# Boss parts hold their place on the boss (like knockback and pulls, the push does not move them).
+		if not enemy.is_in_group("boss_parts"):
+			enemy.global_position = at + out * (r + float(enemy.radius))
 		if not hurts:
 			continue
 		var key: int = enemy.get_instance_id()

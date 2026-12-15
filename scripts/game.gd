@@ -86,6 +86,8 @@ var level_choices: Array[String] = []
 var enemy_grid := {}
 var score := 0
 var kill_score := 0
+# Points the growth passive added on top of kills; left out of the spawn pressure so the passive does not thicken the horde.
+var growth_score := 0
 var overflow_score := 0
 var cleared := false
 # The boss arrives when the clock reaches TIME_LIMIT; boss_time counts the fight from its arrival.
@@ -342,8 +344,10 @@ func _remaining() -> float:
 
 func _on_enemy_died(at: Vector2, value: int, points: int) -> void:
 	kills += 1
-	kill_score += points
-	score += points
+	var bonus := int(round(float(points) * (player.score_mult - 1.0)))
+	growth_score += bonus
+	kill_score += points + bonus
+	score += points + bonus
 	var gem := GemScript.new()
 	gem.value = value
 	gem.collected.connect(_on_gem_collected)
@@ -419,6 +423,15 @@ func _drop_gem(at: Vector2, value: int) -> void:
 	gem.collected.connect(_on_gem_collected)
 	world.add_child(gem)
 	gem.global_position = at
+
+
+# The score that drives the spawns: what the run earned without the growth passive's bonus.
+func pressure_score() -> int:
+	return score - growth_score
+
+
+func _on_player_dodged() -> void:
+	fx.ring(player.global_position, Palette.hdr(Palette.PLAYER, 1.5), 54.0, 0.25)
 
 
 func _on_player_hurt(_amount: int) -> void:
@@ -598,6 +611,9 @@ func _apply_stats() -> void:
 	player.area_mult = float(_passive_value("area", "area"))
 	player.shard_ratio = float(_passive_value("shard", "ratio"))
 	player.xp_mult = float(_passive_value("growth", "xp"))
+	player.score_mult = float(_passive_value("growth", "score"))
+	player.dodge = float(_passive_value("move", "dodge"))
+	player.thorns = float(_passive_value("max_hp", "thorns"))
 	player.armor = float(_passive_value("armor", "armor"))
 	player.regen = float(_passive_value("regen", "regen"))
 	var new_max := int(_passive_value("max_hp", "max_hp"))
@@ -624,6 +640,7 @@ func _build_world() -> void:
 	player.world = world
 	player.died.connect(_on_player_died)
 	player.hurt.connect(_on_player_hurt)
+	player.dodged.connect(_on_player_dodged)
 	world.add_child(player)
 	player.global_position = Vector2.ZERO
 	fx = FxScript.new()

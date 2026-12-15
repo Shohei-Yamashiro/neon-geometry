@@ -669,7 +669,8 @@ func test_chain_hits_up_to_its_target_count() -> void:
 	game._separate_enemies()
 	game._add_weapon("chain")
 	var chain = game.weapons["chain"]
-	check(chain.strike(first) == 3, "Lv1 chain should hit 3 enemies")
+	var lv1: int = Balance.WEAPONS["chain"]["jumps"][0]
+	check(chain.strike(first) == lv1, "Lv1 chain should hit %d enemies" % lv1)
 	chain.level = Balance.MILESTONE_STAGE
 	check(chain.max_targets() == int(chain.stat("jumps")) + Balance.CHAIN_MILESTONE_JUMPS, "milestone adds jumps")
 	check(chain.strike(first) == 5, "milestone chain should reach all 5 enemies in range")
@@ -2702,4 +2703,100 @@ func test_waves_come_and_go() -> void:
 	game.spawner.ring_cd = 100.0
 	game.spawner.update(DT)
 	check(game.spawner.ring_cd <= Balance.ring_interval(Balance.spawn_density(game.elapsed, game.score)), "a wave opens with a ring at once")
+	game.free()
+
+
+# --- Passive side effects (T-20261213-002): every passive needs a reason to be taken ---
+
+func test_move_passive_dodges_only_on_the_move() -> void:
+	var game = _new_game()
+	var player = game.player
+	player.dodge = 1.0
+	player.velocity = Vector2(100, 0)
+	var hp: int = player.hp
+	check(player.take_hit(20) and player.hp == hp, "a certain dodge on the move should cost no HP")
+	check(not player.take_hit(20), "a dodged hit still starts the invulnerability window")
+	player._hurt_cd = 0.0
+	player.velocity = Vector2.ZERO
+	player.take_hit(20)
+	check(player.hp < hp, "standing still never dodges")
+	check(float(Balance.PASSIVES["move"]["dodge"][0]) == 0.0, "no dodge without the passive")
+	game.free()
+
+
+func test_regen_passive_speeds_up_at_low_hp() -> void:
+	var game = _new_game()
+	var player = game.player
+	player.regen = 0.01
+	player.hp = 90
+	player._regenerate(10.0)
+	check(player.hp == 100, "regen restores 1% of max HP per second above the low-HP line")
+	player.hp = 20
+	player._regen_carry = 0.0
+	player._regenerate(1.0)
+	check(player.hp == 20 + int(Balance.REGEN_LOW_MULT), "regen works faster at low HP, got %d" % player.hp)
+	game.free()
+
+
+func test_max_hp_passive_strikes_back_at_rammers() -> void:
+	var game = _new_game()
+	var player = game.player
+	var enemy = _spawn(game, "tri", player.global_position + Vector2(10, 0))
+	enemy.set_physics_process(false)
+	game._separate_enemies()
+	enemy.global_position = player.global_position + Vector2(10, 0)
+	var before: int = enemy.hp
+	player._hurt_cd = 0.0
+	player._contact_damage(0.0)
+	check(enemy.hp == before, "without the passive a ram costs the enemy nothing")
+	game.passives["max_hp"] = Balance.MAX_STAGE
+	game._apply_stats()
+	player._hurt_cd = 0.0
+	enemy.global_position = player.global_position + Vector2(10, 0)
+	player._contact_damage(0.0)
+	var expected := int(round(float(player.max_hp) * float(Balance.PASSIVES["max_hp"]["thorns"][Balance.MAX_STAGE])))
+	check(before - enemy.hp == expected, "the rammer should take %d, took %d" % [expected, before - enemy.hp])
+	game.free()
+
+
+func test_growth_passive_adds_score_without_thickening_the_horde() -> void:
+	var game = _new_game()
+	game.passives["growth"] = Balance.MAX_STAGE
+	game._apply_stats()
+	game._on_enemy_died(Vector2.ZERO, 1, 100)
+	var mult := float(Balance.PASSIVES["growth"]["score"][Balance.MAX_STAGE])
+	check(game.score == int(round(100.0 * mult)), "growth should multiply kill points, got %d" % game.score)
+	check(game.pressure_score() == 100, "the spawn pressure reads the score without the growth bonus")
+	game.free()
+
+
+func test_prism_ignores_enemies_past_its_range() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
+	_spawn(game, "hepta", game.player.global_position + Vector2(Balance.PRISM_RANGE + 60.0, 0))
+	check(prism.toughest_enemy() == null, "an enemy past PRISM_RANGE is not a target")
+	var near = _spawn(game, "tri", game.player.global_position + Vector2(Balance.PRISM_RANGE - 60.0, 0))
+	check(prism.toughest_enemy() == near, "the toughest enemy within range is")
+	game.free()
+
+
+func test_tesseract_does_not_shove_boss_parts_off_the_boss() -> void:
+	var game = _new_game()
+	game.elapsed = Balance.TIME_LIMIT
+	game._spawn_boss()
+	game._add_weapon("tesseract")
+	var cubes = game.weapons["tesseract"]
+	cubes._cd = 999.0
+	var core = game.boss.core
+	var before: Vector2 = core.global_position
+	cubes.cubes.append({"pos": before + Vector2(4, 0), "start": before, "dir": Vector2.RIGHT,
+		"age": Balance.TESSERACT_SLIDE_TIME + 0.1, "life": 99.0, "phase": 0.0, "touched": {}})
+	cubes._hold(cubes.cubes[0])
+	check(core.global_position == before, "a cube resting on the boss must not move its core")
+	var enemy = _spawn(game, "tri", before + Vector2(300, 0))
+	game._separate_enemies()
+	cubes.cubes[0]["pos"] = enemy.global_position + Vector2(4, 0)
+	cubes._hold(cubes.cubes[0])
+	check(enemy.global_position.distance_to(cubes.cubes[0]["pos"]) >= cubes.radius(), "ordinary enemies are still pushed out")
 	game.free()

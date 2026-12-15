@@ -7,6 +7,7 @@ const Shapes := preload("res://scripts/shapes.gd")
 
 signal died
 signal hurt(amount: int)
+signal dodged
 
 const RADIUS := 16.0
 const TURN_RATE := 12.0
@@ -22,6 +23,9 @@ var shard_ratio: float = Balance.PASSIVES["shard"]["ratio"][0]
 var xp_mult: float = Balance.PASSIVES["growth"]["xp"][0]
 var armor: float = Balance.PASSIVES["armor"]["armor"][0]
 var regen: float = Balance.PASSIVES["regen"]["regen"][0]
+var dodge: float = Balance.PASSIVES["move"]["dodge"][0]
+var thorns: float = Balance.PASSIVES["max_hp"]["thorns"][0]
+var score_mult: float = Balance.PASSIVES["growth"]["score"][0]
 var hurt_interval := Balance.HURT_INTERVAL
 var hurt_radius := 14.0
 var magnet_radius := Balance.BASE_MAGNET
@@ -61,7 +65,8 @@ func _regenerate(delta: float) -> void:
 	if regen <= 0.0 or hp >= max_hp:
 		_regen_carry = 0.0
 		return
-	_regen_carry += regen * float(max_hp) * delta
+	var rate := regen * (Balance.REGEN_LOW_MULT if float(hp) <= float(max_hp) * Balance.REGEN_LOW_HP else 1.0)
+	_regen_carry += rate * float(max_hp) * delta
 	if _regen_carry >= 1.0:
 		var amount := int(_regen_carry)
 		_regen_carry -= float(amount)
@@ -119,6 +124,7 @@ func _contact_damage(delta: float) -> void:
 	if _hurt_cd > 0.0:
 		return
 	var touching: Array[int] = []
+	var rammers: Array[Node2D] = []
 	var game := get_tree().get_first_node_in_group("game")
 	for node in game.query_enemies(global_position, hurt_radius + Balance.ENEMY_QUERY_MARGIN):
 		if not is_instance_valid(node) or not node.alive:
@@ -127,6 +133,7 @@ func _contact_damage(delta: float) -> void:
 		var reach: float = hurt_radius + float(enemy.get("radius"))
 		if global_position.distance_squared_to(enemy.global_position) <= reach * reach:
 			touching.append(int(enemy.get("contact_damage")))
+			rammers.append(enemy)
 	if touching.is_empty():
 		return
 	# Being swarmed hurts more than one bump, but only the strongest few count.
@@ -135,7 +142,17 @@ func _contact_damage(delta: float) -> void:
 	var damage := 0
 	for i in mini(Balance.CONTACT_STACK, touching.size()):
 		damage += touching[i]
-	take_hit(damage)
+	var hp_before := hp
+	if take_hit(damage) and hp < hp_before and thorns > 0.0:
+		_strike_back(rammers)
+
+
+# The max HP passive: every enemy whose ram landed takes a share of the ship's max HP.
+func _strike_back(rammers: Array[Node2D]) -> void:
+	var damage := maxi(1, int(round(float(max_hp) * thorns)))
+	for enemy in rammers:
+		if is_instance_valid(enemy) and enemy.alive:
+			enemy.take_damage(damage, (enemy.global_position - global_position).normalized(), Balance.THORNS_KNOCK)
 
 
 # Shared by contact and enemy shots; returns false while the post-hit invulnerability is running.
@@ -143,6 +160,10 @@ func take_hit(damage: int) -> bool:
 	if not alive or _hurt_cd > 0.0:
 		return false
 	_hurt_cd = hurt_interval
+	# The move passive: a hit taken on the move may miss. A miss still uses up the hit, so one touch rolls once.
+	if dodge > 0.0 and velocity != Vector2.ZERO and randf() < dodge:
+		dodged.emit()
+		return true
 	damage = maxi(1, int(round(float(damage) * (1.0 - armor))))
 	hp = maxi(0, hp - damage)
 	hurt.emit(damage)

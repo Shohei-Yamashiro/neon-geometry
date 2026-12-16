@@ -2770,14 +2770,22 @@ func test_growth_passive_adds_score_without_thickening_the_horde() -> void:
 	game.free()
 
 
-func test_prism_ignores_enemies_past_its_range() -> void:
+func test_prism_prefers_near_enemies_and_falls_back_to_far_ones() -> void:
 	var game = _new_game()
 	game._add_weapon("prism")
 	var prism = game.weapons["prism"]
-	_spawn(game, "hepta", game.player.global_position + Vector2(Balance.PRISM_RANGE + 60.0, 0))
-	check(prism.toughest_enemy() == null, "an enemy past PRISM_RANGE is not a target")
-	var near = _spawn(game, "tri", game.player.global_position + Vector2(Balance.PRISM_RANGE - 60.0, 0))
-	check(prism.toughest_enemy() == near, "the toughest enemy within range is")
+	var me: Vector2 = game.player.global_position
+	_spawn(game, "tri", me + Vector2(Balance.PRISM_FAR_RANGE + 60.0, 0))
+	check(prism.toughest_enemy() == null, "an enemy past PRISM_FAR_RANGE is not a target")
+	var far = _spawn(game, "hepta", me + Vector2(Balance.PRISM_RANGE + 80.0, 0))
+	check(prism.toughest_enemy() == far, "with nothing near, the beam reaches out to the far range")
+	prism._physics_process(DT)
+	check(prism.beams[0]["target"] == far, "the beam should be lit on the far enemy rather than dark")
+	var near = _spawn(game, "tri", me + Vector2(Balance.PRISM_RANGE - 60.0, 0))
+	near.hp = 500
+	check(prism.toughest_enemy() == near, "an enemy within the near range wins over a tougher far one")
+	prism._physics_process(DT)
+	check(prism.beams[0]["target"] == near, "a far target is dropped once something comes near")
 	game.free()
 
 

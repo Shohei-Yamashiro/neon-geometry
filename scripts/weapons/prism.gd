@@ -51,7 +51,12 @@ func _physics_process(delta: float) -> void:
 		beams.append({"target": null, "held": 0.0, "tick": 0.0, "end": Vector2.ZERO, "tip": Vector2.ZERO, "lit": false})
 	var origin := player.global_position
 	for beam in beams:
-		if not _alive(beam["target"]) or origin.distance_to(beam["target"].global_position) > Balance.PRISM_RANGE * 1.1:
+		if not _alive(beam["target"]):
+			beam["target"] = null
+			continue
+		var reach := origin.distance_to(beam["target"].global_position)
+		# A far target is only a stand-in: it is dropped once something comes within the near range.
+		if reach > Balance.PRISM_FAR_RANGE * 1.1 or (reach > Balance.PRISM_RANGE * 1.1 and _any_near(origin)):
 			beam["target"] = null
 	for beam in beams:
 		if beam["target"] == null:
@@ -84,13 +89,19 @@ func _alive(target) -> bool:
 	return target != null and is_instance_valid(target) and target.alive
 
 
-# The enemy in range with the most HP that no other beam is already on.
+# The enemy with the most HP that no other beam is already on: within PRISM_RANGE when anything is that close,
+# otherwise out to PRISM_FAR_RANGE, so the beam is never dark while enemies are in view.
 func toughest_enemy() -> Node2D:
 	var origin := player.global_position
+	var near := _toughest_within(origin, Balance.PRISM_RANGE)
+	return near if near != null else _toughest_within(origin, Balance.PRISM_FAR_RANGE)
+
+
+func _toughest_within(origin: Vector2, reach: float) -> Node2D:
 	var best: Node2D = null
 	var best_hp := 0
 	for node in get_tree().get_nodes_in_group("enemies"):
-		if origin.distance_squared_to(node.global_position) > Balance.PRISM_RANGE * Balance.PRISM_RANGE:
+		if origin.distance_squared_to(node.global_position) > reach * reach:
 			continue
 		var taken := false
 		for beam in beams:
@@ -100,6 +111,10 @@ func toughest_enemy() -> Node2D:
 			best_hp = int(node.hp)
 			best = node
 	return best
+
+
+func _any_near(origin: Vector2) -> bool:
+	return _toughest_within(origin, Balance.PRISM_RANGE) != null
 
 
 func _burn(beam: Dictionary) -> void:

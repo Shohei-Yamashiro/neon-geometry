@@ -10,6 +10,8 @@ const CRYSTAL_TRAIL := 40.0
 const CRYSTAL_FOLLOW := 3.5
 const CRYSTAL_SIZE := 9.0
 const BURST_SHOW := 0.25
+# A beam stays drawn on a finished enemy this long, so a one-tick kill still shows what did it.
+const KILL_GLOW := 0.14
 const BURST_RAYS := 8
 const STRANDS := 4
 const STRAND_STEPS := 14
@@ -17,7 +19,8 @@ const STRAND_STEPS := 14
 var _time := 0.0
 var _crystal := Vector2.ZERO
 var _crystal_set := false
-# One per beam: {"target", "held", "tick", "end", "tip": drawn end, sweeping after "end", "lit"}
+# One per beam: {"target", "held", "tick", "end", "tip": drawn end, sweeping after "end", "lit",
+# "glow": seconds the beam stays drawn on the spot of its last kill}
 var beams: Array[Dictionary] = []
 # {"pos", "age", "radius"}
 var _bursts: Array[Dictionary] = []
@@ -48,7 +51,7 @@ func _physics_process(delta: float) -> void:
 		_crystal_set = true
 	_crystal = _crystal.lerp(rest, 1.0 - exp(-CRYSTAL_FOLLOW * delta))
 	while beams.size() < beam_count():
-		beams.append({"target": null, "held": 0.0, "tick": 0.0, "end": Vector2.ZERO, "tip": Vector2.ZERO, "lit": false})
+		beams.append({"target": null, "held": 0.0, "tick": 0.0, "end": Vector2.ZERO, "tip": Vector2.ZERO, "lit": false, "glow": 0.0})
 	var origin := player.global_position
 	for beam in beams:
 		if not _alive(beam["target"]):
@@ -59,13 +62,17 @@ func _physics_process(delta: float) -> void:
 		if reach > Balance.PRISM_FAR_RANGE * 1.1 or (reach > Balance.PRISM_RANGE * 1.1 and _any_near(origin)):
 			beam["target"] = null
 	for beam in beams:
+		beam["glow"] = maxf(0.0, float(beam["glow"]) - delta)
+		# The burn keeps its own beat across targets: a fresh target is not burnt the instant it is picked,
+		# so the beam is seen to arrive first and weak enemies do not fall one per frame.
+		beam["tick"] = maxf(0.0, float(beam["tick"]) - delta)
 		if beam["target"] == null:
 			beam["target"] = toughest_enemy()
 			beam["held"] = 0.0
-			beam["tick"] = 0.0
 		var target = beam["target"]
 		if target == null:
-			beam["lit"] = false
+			if float(beam["glow"]) <= 0.0:
+				beam["lit"] = false
 			continue
 		# A beam that was dark starts from the crystal; one that changes target sweeps across from the old one.
 		if not beam["lit"]:
@@ -74,7 +81,6 @@ func _physics_process(delta: float) -> void:
 		beam["tip"] = (beam["tip"] as Vector2).move_toward(target.global_position, BEAM_SWEEP * delta)
 		beam["held"] = float(beam["held"]) + delta
 		beam["end"] = target.global_position
-		beam["tick"] = float(beam["tick"]) - delta
 		if float(beam["tick"]) <= 0.0:
 			beam["tick"] = cooldown_of(Balance.PRISM_TICK)
 			_burn(beam)
@@ -127,6 +133,8 @@ func _burn(beam: Dictionary) -> void:
 	if target.alive:
 		return
 	beam["target"] = null
+	beam["tip"] = at
+	beam["glow"] = KILL_GLOW
 	if is_special():
 		scatter(at, damage)
 
@@ -152,7 +160,7 @@ func _draw() -> void:
 	var from := _crystal_pos()
 	var lit := false
 	for beam in beams:
-		if not _alive(beam["target"]):
+		if not _alive(beam["target"]) and float(beam["glow"]) <= 0.0:
 			continue
 		lit = true
 		var to: Vector2 = beam["tip"]

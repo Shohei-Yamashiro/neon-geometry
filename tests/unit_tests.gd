@@ -2770,6 +2770,23 @@ func test_growth_passive_adds_score_without_thickening_the_horde() -> void:
 	game.free()
 
 
+func test_prism_does_not_burn_a_new_target_the_instant_it_is_picked() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
+	var me: Vector2 = game.player.global_position
+	var first = _spawn(game, "tri", me + Vector2(120, 0))
+	first.hp = 1
+	var second = _spawn(game, "tri", me + Vector2(0, 120))
+	second.hp = 1
+	prism._physics_process(DT)
+	check(not first.alive or not second.alive, "the first burn lands at once")
+	prism._physics_process(DT)
+	check(first.alive or second.alive, "the next target must wait for the beam's beat, not fall on the very next frame")
+	check(float(prism.beams[0]["glow"]) > 0.0, "the beam stays drawn on the enemy it just finished")
+	game.free()
+
+
 func test_prism_prefers_near_enemies_and_falls_back_to_far_ones() -> void:
 	var game = _new_game()
 	game._add_weapon("prism")

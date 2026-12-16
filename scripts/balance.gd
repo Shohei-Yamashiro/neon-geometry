@@ -375,10 +375,7 @@ const GRAVITY_PULL := 80.0
 const GRAVITY_PULL_SHARE := 0.5
 const GRAVITY_COLLAPSE_RATIO := 4.0
 const GRAVITY_SPECIAL_RADIUS := 175.0
-# The beam burns the toughest enemy within PRISM_RANGE, the one bearing down on the ship. Only when nothing is
-# that close does it reach out to PRISM_FAR_RANGE, so it is not left dark with enemies in view (owner 2026-12-16).
-const PRISM_RANGE := 340.0
-const PRISM_FAR_RANGE := 560.0
+const PRISM_RANGE := 560.0
 const PRISM_TICK := 0.2
 const PRISM_RAMP_TIME := 2.0
 const PRISM_BURST_RADIUS := 80.0

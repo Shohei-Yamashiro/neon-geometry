@@ -1335,6 +1335,8 @@ func test_prism_burns_the_toughest_and_ramps_up() -> void:
 	var prism = game.weapons["prism"]
 	prism._physics_process(0.01)
 	check(prism.beams[0]["target"] == tough, "the beam should pick the enemy with the most HP, not the nearest")
+	check(tough.hp == 100000, "the beam does not burn before it has reached the target")
+	_prism_reach(prism)
 	check(tough.hp == 100000 - int(prism.stat("damage")), "the first tick does base damage")
 	check(is_equal_approx(prism.ramp_of(Balance.PRISM_RAMP_TIME), float(prism.stat("ramp"))), "a held beam reaches the level's ramp")
 	prism.beams[0]["held"] = Balance.PRISM_RAMP_TIME
@@ -1348,6 +1350,18 @@ func test_prism_burns_the_toughest_and_ramps_up() -> void:
 	game.free()
 
 
+# Steps the prism until every beam with a target touches it.
+func _prism_reach(prism) -> void:
+	for step in 200:
+		var all_there := true
+		for beam in prism.beams:
+			if beam["target"] != null and not (beam["tip"] as Vector2).is_equal_approx(beam["end"]):
+				all_there = false
+		if all_there and prism.beams.size() == prism.beam_count():
+			return
+		prism._physics_process(0.01)
+
+
 func test_prism_special_scatters_on_a_kill() -> void:
 	var game = _new_game()
 	var target = _sturdy_enemy(game, Vector2(300, 0))
@@ -1357,7 +1371,7 @@ func test_prism_special_scatters_on_a_kill() -> void:
 	game._add_weapon("prism")
 	var prism = game.weapons["prism"]
 	prism.level = Balance.SPECIAL_STAGE
-	prism._physics_process(0.01)
+	_prism_reach(prism)
 	check(prism.beams[0]["target"] == target, "the first beam is on the toughest")
 	target.hp = 1
 	prism.beams[0]["tick"] = 0.0
@@ -2770,39 +2784,72 @@ func test_growth_passive_adds_score_without_thickening_the_horde() -> void:
 	game.free()
 
 
-func test_prism_does_not_burn_a_new_target_the_instant_it_is_picked() -> void:
+func test_prism_fades_on_a_kill_and_grows_a_new_beam_from_the_crystal() -> void:
 	var game = _new_game()
 	game._add_weapon("prism")
 	var prism = game.weapons["prism"]
 	var me: Vector2 = game.player.global_position
 	var first = _spawn(game, "tri", me + Vector2(120, 0))
-	first.hp = 1
+	first.hp = 2
 	var second = _spawn(game, "tri", me + Vector2(0, 120))
 	second.hp = 1
 	prism._physics_process(DT)
-	check(not first.alive or not second.alive, "the first burn lands at once")
+	check(first.alive and second.alive, "nothing is burnt before the beam has reached it")
+	_prism_reach(prism)
+	check(not first.alive and second.alive, "the beam burns the tougher one when it gets there")
+	check(prism.fades.size() == 1 and (prism.fades[0]["to"] as Vector2).is_equal_approx(me + Vector2(120, 0)),
+		"the beam is left fading on the spot of its kill")
 	prism._physics_process(DT)
-	check(first.alive or second.alive, "the next target must wait for the beam's beat, not fall on the very next frame")
-	check(float(prism.beams[0]["glow"]) > 0.0, "the beam stays drawn on the enemy it just finished")
+	check(prism.beams[0]["target"] == second, "the beam picks the next target")
+	check((prism.beams[0]["tip"] as Vector2).distance_to(prism.crystals[0]) < prism.BEAM_EXTEND * DT + 1.0,
+		"the new beam starts again from the crystal instead of jumping across from the last target")
+	check(second.alive, "the next target is not burnt before the new beam arrives")
+	for step in int(prism.FADE_TIME / DT) + 2:
+		prism._physics_process(DT)
+	check(not second.alive, "the new beam finishes the next target once it arrives")
+	for step in int(prism.FADE_TIME / DT) + 2:
+		prism._physics_process(DT)
+	check(prism.fades.is_empty(), "the left-behind beams fade out")
 	game.free()
 
 
-func test_prism_prefers_near_enemies_and_falls_back_to_far_ones() -> void:
+func test_prism_range_and_out_of_range_targets() -> void:
 	var game = _new_game()
 	game._add_weapon("prism")
 	var prism = game.weapons["prism"]
 	var me: Vector2 = game.player.global_position
-	_spawn(game, "tri", me + Vector2(Balance.PRISM_FAR_RANGE + 60.0, 0))
-	check(prism.toughest_enemy() == null, "an enemy past PRISM_FAR_RANGE is not a target")
-	var far = _spawn(game, "hepta", me + Vector2(Balance.PRISM_RANGE + 80.0, 0))
-	check(prism.toughest_enemy() == far, "with nothing near, the beam reaches out to the far range")
+	var far = _spawn(game, "tri", me + Vector2(Balance.PRISM_RANGE + 80.0, 0))
+	check(prism.toughest_enemy() == null, "an enemy past PRISM_RANGE is not a target")
+	far.global_position = me + Vector2(Balance.PRISM_RANGE - 20.0, 0)
+	far.hp = 100000
+	_prism_reach(prism)
+	check(prism.beams[0]["target"] == far, "an enemy inside PRISM_RANGE is")
+	far.global_position = me + Vector2(Balance.PRISM_RANGE * 1.2, 0)
 	prism._physics_process(DT)
-	check(prism.beams[0]["target"] == far, "the beam should be lit on the far enemy rather than dark")
-	var near = _spawn(game, "tri", me + Vector2(Balance.PRISM_RANGE - 60.0, 0))
-	near.hp = 500
-	check(prism.toughest_enemy() == near, "an enemy within the near range wins over a tougher far one")
+	check(prism.beams[0]["target"] == null and prism.fades.size() == 1, "a target that gets away is let go and its beam fades")
+	game.free()
+
+
+func test_prism_milestone_adds_a_second_crystal_with_its_own_beam() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
 	prism._physics_process(DT)
-	check(prism.beams[0]["target"] == near, "a far target is dropped once something comes near")
+	check(prism.crystals.size() == 1, "one crystal below the milestone")
+	prism.level = Balance.MILESTONE_STAGE
+	for step in 120:
+		prism._physics_process(DT)
+	check(prism.crystals.size() == 2, "the milestone adds a second crystal")
+	check(prism.crystals[0].distance_to(prism.crystals[1]) > prism.CRYSTAL_APART, "the two crystals float apart")
+	var me: Vector2 = game.player.global_position
+	var a = _spawn(game, "tri", me + Vector2(200, 0))
+	var b = _spawn(game, "tri", me + Vector2(-200, 0))
+	a.hp = 100000
+	b.hp = 90000
+	prism._physics_process(DT)
+	for i in 2:
+		check((prism.beams[i]["tip"] as Vector2).distance_to(prism.crystals[i]) < prism.BEAM_EXTEND * DT + 1.0,
+			"beam %d should grow out of its own crystal" % i)
 	game.free()
 
 

@@ -375,7 +375,11 @@ const GRAVITY_PULL := 80.0
 const GRAVITY_PULL_SHARE := 0.5
 const GRAVITY_COLLAPSE_RATIO := 4.0
 const GRAVITY_SPECIAL_RADIUS := 175.0
+# The beam burns the toughest enemy within PRISM_NEAR_RANGE, the ones bearing down on the ship. Only when
+# nothing is that close does it reach out to PRISM_RANGE (680 bot runs: clear rate of prism holders 43% -> 52%,
+# owner 2026-12-18).
 const PRISM_RANGE := 560.0
+const PRISM_NEAR_RANGE := 340.0
 const PRISM_TICK := 0.2
 const PRISM_RAMP_TIME := 2.0
 const PRISM_BURST_RADIUS := 80.0

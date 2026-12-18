@@ -59,7 +59,12 @@ func _physics_process(delta: float) -> void:
 		var held = beams[i]["target"]
 		if held == null:
 			continue
-		if not _alive(held) or origin.distance_to(held.global_position) > Balance.PRISM_RANGE * 1.1:
+		if not _alive(held):
+			_let_go(i)
+			continue
+		var reach := origin.distance_to(held.global_position)
+		# A far target is only a stand-in: it is let go once something comes within the near range.
+		if reach > Balance.PRISM_RANGE * 1.1 or (reach > Balance.PRISM_NEAR_RANGE * 1.1 and _within(origin, Balance.PRISM_NEAR_RANGE) != null):
 			_let_go(i)
 	for i in beams.size():
 		var beam := beams[i]
@@ -136,10 +141,15 @@ func _alive(target) -> bool:
 	return target != null and is_instance_valid(target) and target.alive
 
 
-# The enemy with the most HP within PRISM_RANGE that no other beam is already on.
+# The enemy with the most HP that no other beam is on: within PRISM_NEAR_RANGE when anything is that close,
+# otherwise out to PRISM_RANGE, so the beam guards the ship first and is never dark with enemies in view.
 func toughest_enemy() -> Node2D:
 	var origin := player.global_position
-	var reach := Balance.PRISM_RANGE
+	var near := _within(origin, Balance.PRISM_NEAR_RANGE)
+	return near if near != null else _within(origin, Balance.PRISM_RANGE)
+
+
+func _within(origin: Vector2, reach: float) -> Node2D:
 	var best: Node2D = null
 	var best_hp := 0
 	for node in get_tree().get_nodes_in_group("enemies"):

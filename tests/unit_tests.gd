@@ -2830,6 +2830,24 @@ func test_prism_range_and_out_of_range_targets() -> void:
 	game.free()
 
 
+func test_prism_prefers_near_enemies_and_lets_go_of_far_ones() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
+	var me: Vector2 = game.player.global_position
+	var far = _spawn(game, "hepta", me + Vector2(Balance.PRISM_NEAR_RANGE + 80.0, 0))
+	far.hp = 100000
+	_prism_reach(prism)
+	check(prism.beams[0]["target"] == far, "with nothing near, the beam reaches out to the far range")
+	var near = _spawn(game, "tri", me + Vector2(Balance.PRISM_NEAR_RANGE - 60.0, 0))
+	near.hp = 500
+	check(prism.toughest_enemy() == near, "an enemy within the near range wins over a tougher far one")
+	prism._physics_process(DT)
+	check(prism.beams[0]["target"] == near, "a far target is let go once something comes near")
+	check(prism.fades.size() == 1, "the beam on the far target is left fading")
+	game.free()
+
+
 func test_prism_milestone_adds_a_second_crystal_with_its_own_beam() -> void:
 	var game = _new_game()
 	game._add_weapon("prism")

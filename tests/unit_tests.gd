@@ -1040,6 +1040,48 @@ func test_drain_holds_fire_at_low_hp() -> void:
 	game.free()
 
 
+func test_drain_milestone_chains_on_from_the_linked_enemy() -> void:
+	var game = _new_game()
+	game._add_weapon("drain")
+	var drain = game.weapons["drain"]
+	drain.level = Balance.MILESTONE_STAGE
+	var p = game.player
+	p.hp = 60
+	var origin: Vector2 = p.global_position
+	var first = _sturdy_enemy(game, origin + Vector2(200, 0))
+	# Nearer to the ship than `onward` is, but farther from the first linked enemy.
+	var other = _sturdy_enemy(game, origin + Vector2(-240, 0))
+	var onward = _sturdy_enemy(game, origin + Vector2(420, 0))
+	game._separate_enemies()
+	drain._cd = 0.0
+	drain._physics_process(1.0 / 60.0)
+	check(drain.links.size() == 2, "the milestone should make two links")
+	check(drain.links[0]["target"] == first, "the first link goes to the enemy nearest the ship")
+	check(drain.links[1]["target"] == onward, "the second link goes on from the linked enemy, not from the ship")
+	check(drain.link_origin(drain.links[1]).is_equal_approx(first.global_position), "the second link starts at the first linked enemy")
+	check(onward.hp < 100000 and other.hp == 100000, "the chained enemy is drained too")
+	first.alive = false
+	check(drain.link_origin(drain.links[1]).is_equal_approx(origin), "with the first enemy gone the link falls back to the ship")
+	game.free()
+
+
+func test_hud_flashes_green_on_a_heal_and_blue_on_a_dodge() -> void:
+	var game = _new_game()
+	var hud = game.hud_layer
+	check(hud.heal_strength() == 0.0 and hud.dodge_strength() == 0.0, "no flash to begin with")
+	game.player.hp = game.player.max_hp - 10
+	game._on_heal_collected(5)
+	check(hud.heal_strength() > 0.0, "picking up a kit while hurt flashes the heal colour")
+	check(hud.HEAL_FLASH.g > hud.HEAL_FLASH.r and hud.HEAL_FLASH.g > hud.HEAL_FLASH.b, "the heal flash is green")
+	game._on_player_dodged()
+	check(hud.dodge_strength() > 0.0, "a dodge flashes the dodge colour")
+	check(hud.DODGE_FLASH.b > hud.DODGE_FLASH.r and hud.DODGE_FLASH.b > hud.DODGE_FLASH.g, "the dodge flash is blue")
+	check(hud.hurt_strength() == 0.0, "neither is shown as a hit")
+	hud._process(hud.FLASH_TIME + 0.1)
+	check(hud.heal_strength() == 0.0 and hud.dodge_strength() == 0.0, "both fade out")
+	game.free()
+
+
 func test_drain_special_jumps_on_kill() -> void:
 	var game = _new_game()
 	game._add_weapon("drain")

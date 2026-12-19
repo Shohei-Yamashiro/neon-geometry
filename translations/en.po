@@ -512,8 +512,8 @@ msgstr "Drain"
 msgid "二重リンク"
 msgstr "Dual Link"
 
-msgid "最寄りの2体と同時につなぐ"
-msgstr "Links the 2 nearest enemies at once"
+msgid "つないだ敵から、その近くの敵へもう1本つなぐ"
+msgstr "The linked enemy passes a second link on to an enemy near it"
 
 msgid "連鎖吸収"
 msgstr "Chain Drain"

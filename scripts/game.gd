@@ -381,6 +381,7 @@ func _on_heal_collected(amount: int) -> void:
 		heal_score += Balance.HEAL_SCORE
 		return
 	player.heal(amount)
+	show_heal()
 
 
 # Time since the start, counting on through the boss fight (the round clock itself stops at TIME_LIMIT).
@@ -432,6 +433,12 @@ func pressure_score() -> int:
 
 func _on_player_dodged() -> void:
 	fx.ring(player.global_position, Palette.hdr(Palette.PLAYER, 1.5), 54.0, 0.25)
+	hud_layer.flash_dodge()
+
+
+# A lump of healing (a kit, the level-up heal, a drain kill): the regen passive's trickle does not call this.
+func show_heal() -> void:
+	hud_layer.flash_heal()
 
 
 func _on_player_hurt(_amount: int) -> void:
@@ -529,6 +536,7 @@ func _overflow_level() -> void:
 	audio.play("levelup")
 	if player.hp < player.max_hp:
 		player.hp = mini(player.max_hp, player.hp + Balance.HEAL_AMOUNT)
+		show_heal()
 		fx.ring(player.global_position, Palette.hdr(Palette.HURT, 1.4), 90.0, 0.4)
 		fx.burst(player.global_position, Palette.hdr(Palette.GEM, 1.4), 14, 300.0)
 	else:

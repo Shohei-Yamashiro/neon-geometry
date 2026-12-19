@@ -7,7 +7,8 @@ const FLOW_SPEED := 1.6
 
 var _cd := 0.6
 var _time := 0.0
-# Each link: {"target": enemy, "age", "tick_cd", "end": last known target position, "tip": drawn end, sweeping after "end"}.
+# Each link: {"target": enemy, "age", "tick_cd", "end": last known target position, "tip": drawn end, sweeping after "end",
+# "parent": the link this one hangs from (null when it starts at the ship)}.
 var links: Array[Dictionary] = []
 
 
@@ -22,18 +23,33 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	_cd -= delta
 	if _cd <= 0.0 and links.is_empty() and player.hp > Balance.DRAIN_MIN_HP:
-		var targets := _nearest_enemies(player.global_position, area_of(Balance.DRAIN_RANGE), 2 if is_milestone() else 1, {})
+		var targets := _nearest_enemies(player.global_position, area_of(Balance.DRAIN_RANGE), 1, {})
 		if not targets.is_empty() and player.spend_hp(Balance.DRAIN_COST):
 			_cd = cooldown_of(stat("interval"))
 			Audio.sfx("drain")
-			for target in targets:
-				links.append({"target": target, "age": 0.0, "tick_cd": 0.0, "end": target.global_position, "tip": player.global_position})
+			var first: Node2D = targets[0]
+			var root := {"target": first, "age": 0.0, "tick_cd": 0.0, "end": first.global_position, "tip": player.global_position, "parent": null}
+			links.append(root)
+			# The milestone: the linked enemy passes the link on to the enemy nearest to it, as far as the ship reaches.
+			if is_milestone():
+				var onward := _nearest_enemies(first.global_position, area_of(Balance.DRAIN_RANGE), 1, {first.get_instance_id(): true})
+				if not onward.is_empty():
+					var second: Node2D = onward[0]
+					links.append({"target": second, "age": 0.0, "tick_cd": 0.0, "end": second.global_position, "tip": first.global_position, "parent": root})
 	for i in range(links.size() - 1, -1, -1):
 		if not _update_link(links[i], delta):
 			links.remove_at(i)
 	for link in links:
 		link["tip"] = (link["tip"] as Vector2).move_toward(link["end"], BEAM_SWEEP * delta)
 	queue_redraw()
+
+
+# Where a link starts: the enemy it hangs from while that link holds, otherwise the ship.
+func link_origin(link: Dictionary) -> Vector2:
+	var parent = link["parent"]
+	if parent != null and links.has(parent) and _alive(parent["target"]):
+		return parent["target"].global_position
+	return player.global_position
 
 
 # Drains on each tick; returns false once the link has run out or lost its target.
@@ -45,20 +61,23 @@ func _update_link(link: Dictionary, delta: float) -> bool:
 	if not _alive(target):
 		return false
 	link["end"] = target.global_position
-	if player.global_position.distance_to(target.global_position) > area_of(Balance.DRAIN_BREAK):
+	var origin := link_origin(link)
+	if origin.distance_to(target.global_position) > area_of(Balance.DRAIN_BREAK):
 		return false
 	link["tick_cd"] = float(link["tick_cd"]) - delta
 	if float(link["tick_cd"]) > 0.0:
 		return true
 	link["tick_cd"] = Balance.DRAIN_TICK
 	var damage := damage_of(stat("damage"))
-	var away: Vector2 = (target.global_position - player.global_position).normalized()
+	var away: Vector2 = (target.global_position - origin).normalized()
 	target.take_damage(damage, away, KNOCK)
 	var healed := float(damage) * float(stat("drain"))
 	if fx:
 		fx.hit_sparks(target.global_position, -away, Palette.hdr(Palette.DRAIN, 1.4))
 	if not target.alive:
 		healed += Balance.DRAIN_KILL_HEAL
+		if player.hp < player.max_hp:
+			game.show_heal()
 		if fx:
 			fx.ring(player.global_position, Palette.hdr(Palette.DRAIN, 1.3), 30.0, 0.25)
 		if is_special():
@@ -106,8 +125,8 @@ func _diamond(at: Vector2, size: float, turn: float) -> PackedVector2Array:
 
 
 func _draw() -> void:
-	var from := player.global_position
 	for link in links:
+		var from := link_origin(link)
 		var to: Vector2 = link["tip"]
 		var fade := clampf((Balance.DRAIN_TIME - float(link["age"])) / 0.2, 0.0, 1.0)
 		var along := to - from

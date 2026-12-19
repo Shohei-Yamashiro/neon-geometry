@@ -293,7 +293,7 @@ const WEAPONS := {
 		"interval": [1.8, 1.7, 1.6, 1.5, 1.4],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["drain", "吸収率が上昇", "吸収率"], ["interval", "攻撃速度が上昇", "攻撃速度（/秒）"]],
 		"milestone": "二重リンク",
-		"milestone_desc": "最寄りの2体と同時につなぐ",
+		"milestone_desc": "つないだ敵から、その近くの敵へもう1本つなぐ",
 		"special": "連鎖吸収",
 		"special_desc": "つないだ敵を倒すと、近くの敵へ線が自動で移る",
 	},

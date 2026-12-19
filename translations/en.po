@@ -410,8 +410,8 @@ msgstr "Fires in 4 directions at once"
 msgid "連鎖電撃"
 msgstr "Chain Lightning"
 
-msgid "近くの敵に雷を落とし、そこから近い敵へ次々と連鎖させる"
-msgstr "Strikes a nearby enemy with lightning that chains from enemy to enemy"
+msgid "近くの敵に雷を落とし、そこから近い敵へ枝分かれしながら連鎖させる"
+msgstr "Strikes a nearby enemy with lightning that forks from enemy to enemy"
 
 msgid "連鎖する数が増加"
 msgstr "More chain jumps"

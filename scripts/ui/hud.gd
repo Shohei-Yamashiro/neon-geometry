@@ -22,9 +22,8 @@ const HURT_SHAKE := Vector2(7.0, 4.0)
 # A faint red haze along the screen edges on the same beat, fading inward (owner, 2026-12-13).
 const HURT_HAZE := Color(1.0, 0.1, 0.15, 0.3)
 const HURT_HAZE_DEPTH := 36.0
-# The same band and haze in other colours, without the shake: a lump of healing and a dodged hit.
+# The same band and haze in green, without the shake: a lump of healing.
 const HEAL_FLASH := Color(0.2, 1.0, 0.45)
-const DODGE_FLASH := Color(0.25, 0.55, 1.0)
 const FLASH_TIME := 0.5
 # At low HP the band stays red and the edge haze pulses slowly until the player heals (owner, 2026-12-13).
 const LOW_HP_RATIO := 0.3
@@ -45,7 +44,6 @@ var _boss_mark_color := BOSS_COLOR
 var _boss_mark_time := 0.0
 var _hurt := 0.0
 var _heal := 0.0
-var _dodge := 0.0
 var _hurt_tint: Control
 var _hurt_haze: Control
 var _low_hp := false
@@ -111,17 +109,8 @@ func flash_heal() -> void:
 	_heal = FLASH_TIME
 
 
-func flash_dodge() -> void:
-	_dodge = FLASH_TIME
-
-
 func heal_strength() -> float:
 	var k := clampf(_heal / FLASH_TIME, 0.0, 1.0)
-	return k * k
-
-
-func dodge_strength() -> float:
-	var k := clampf(_dodge / FLASH_TIME, 0.0, 1.0)
 	return k * k
 
 
@@ -144,18 +133,17 @@ func low_haze_level() -> float:
 
 
 func _process(delta: float) -> void:
-	if _hurt <= 0.0 and _heal <= 0.0 and _dodge <= 0.0 and not _low_hp and not _hurt_haze.visible:
+	if _hurt <= 0.0 and _heal <= 0.0 and not _low_hp and not _hurt_haze.visible:
 		return
 	_hurt = maxf(0.0, _hurt - delta)
 	_heal = maxf(0.0, _heal - delta)
-	_dodge = maxf(0.0, _dodge - delta)
 	if _low_hp:
 		_pulse_time += delta
 	var k := hurt_strength()
 	offset = Vector2(_shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.x, _shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.y) * k
 	_band_level = maxf(k, LOW_BAND if _low_hp else 0.0)
 	var haze := maxf(k, low_haze_level())
-	var other := maxf(heal_strength(), dodge_strength())
+	var other := heal_strength()
 	_hurt_tint.visible = _band_level > 0.0 or other > 0.0
 	_hurt_haze.visible = haze > 0.0 or other > 0.0
 	# The haze holds still: only the band shakes.
@@ -169,7 +157,6 @@ func _process(delta: float) -> void:
 func _draw_hurt_haze() -> void:
 	_draw_haze(HURT_HAZE, _haze_level)
 	_draw_haze(Color(HEAL_FLASH, HURT_HAZE.a), heal_strength())
-	_draw_haze(Color(DODGE_FLASH, HURT_HAZE.a), dodge_strength())
 
 
 func _draw_haze(color: Color, level: float) -> void:
@@ -191,7 +178,6 @@ func _draw_haze(color: Color, level: float) -> void:
 func _draw_hurt_tint() -> void:
 	_draw_tint(HURT_TINT, _band_level)
 	_draw_tint(Color(HEAL_FLASH, HURT_TINT.a), heal_strength())
-	_draw_tint(Color(DODGE_FLASH, HURT_TINT.a), dodge_strength())
 
 
 func _draw_tint(color: Color, level: float) -> void:

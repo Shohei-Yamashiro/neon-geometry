@@ -249,9 +249,9 @@ const WEAPONS := {
 	},
 	"chain": {
 		"name": "連鎖電撃",
-		"desc": "近くの敵に雷を落とし、そこから近い敵へ次々と連鎖させる",
-		"damage": [14, 18, 23, 29, 36],
-		"jumps": [4, 4, 5, 5, 6],
+		"desc": "近くの敵に雷を落とし、そこから近い敵へ枝分かれしながら連鎖させる",
+		"damage": [10, 13, 16, 20, 25],
+		"jumps": [6, 7, 8, 9, 10],
 		"interval": [1.3, 1.2, 1.1, 1.05, 0.95],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["jumps", "連鎖する数が増加", "連鎖数"], ["interval", "攻撃速度が上昇", "攻撃速度（/秒）"]],
 		"milestone": "連鎖強化",
@@ -412,6 +412,8 @@ const BURST_RING := 110.0
 const BURST_RING_RATIO := 0.5
 const CHAIN_RANGE := 380.0
 const CHAIN_JUMP := 160.0
+# Every enemy struck passes the bolt on to this many others; the damage falls off once per generation.
+const CHAIN_FORK := 2
 const CHAIN_FALLOFF := 0.9
 const CHAIN_MILESTONE_JUMPS := 2
 const CHAIN_DISCHARGE_RADIUS := 60.0

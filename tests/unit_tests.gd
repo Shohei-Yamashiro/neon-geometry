@@ -662,7 +662,7 @@ func _sturdy_enemy(game, at: Vector2):
 func test_chain_hits_up_to_its_target_count() -> void:
 	var game = _new_game()
 	var first = null
-	for i in 5:
+	for i in 9:
 		var enemy = _sturdy_enemy(game, Vector2(200 + i * 100, 0))
 		if i == 0:
 			first = enemy
@@ -673,7 +673,26 @@ func test_chain_hits_up_to_its_target_count() -> void:
 	check(chain.strike(first) == lv1, "Lv1 chain should hit %d enemies" % lv1)
 	chain.level = Balance.MILESTONE_STAGE
 	check(chain.max_targets() == int(chain.stat("jumps")) + Balance.CHAIN_MILESTONE_JUMPS, "milestone adds jumps")
-	check(chain.strike(first) == 5, "milestone chain should reach all 5 enemies in range")
+	check(chain.strike(first) == 9, "milestone chain should reach all 9 enemies in range")
+	game.free()
+
+
+func test_chain_forks_from_every_enemy_it_strikes() -> void:
+	var game = _new_game()
+	var first = _sturdy_enemy(game, Vector2(200, 0))
+	var up = _sturdy_enemy(game, Vector2(260, -90))
+	var down = _sturdy_enemy(game, Vector2(260, 90))
+	# Only reachable from `up` and from `down`: a single line could take just one of them.
+	var far_up = _sturdy_enemy(game, Vector2(300, -220))
+	var far_down = _sturdy_enemy(game, Vector2(300, 220))
+	game._separate_enemies()
+	game._add_weapon("chain")
+	var chain = game.weapons["chain"]
+	check(chain.strike(first) == 5, "the bolt should fork to both sides and go on from each")
+	var base := int(chain.stat("damage"))
+	check(first.hp == 100000 - base, "the first enemy takes the full damage")
+	check(up.hp == down.hp and up.hp == 100000 - int(round(float(base) * Balance.CHAIN_FALLOFF)), "both forks of one generation hit equally")
+	check(far_up.hp == far_down.hp and far_up.hp < 100000, "each fork carries on to the enemy beyond it")
 	game.free()
 
 
@@ -1065,20 +1084,38 @@ func test_drain_milestone_chains_on_from_the_linked_enemy() -> void:
 	game.free()
 
 
-func test_hud_flashes_green_on_a_heal_and_blue_on_a_dodge() -> void:
+func test_hud_flashes_green_on_a_heal() -> void:
 	var game = _new_game()
 	var hud = game.hud_layer
-	check(hud.heal_strength() == 0.0 and hud.dodge_strength() == 0.0, "no flash to begin with")
+	check(hud.heal_strength() == 0.0, "no flash to begin with")
 	game.player.hp = game.player.max_hp - 10
 	game._on_heal_collected(5)
 	check(hud.heal_strength() > 0.0, "picking up a kit while hurt flashes the heal colour")
 	check(hud.HEAL_FLASH.g > hud.HEAL_FLASH.r and hud.HEAL_FLASH.g > hud.HEAL_FLASH.b, "the heal flash is green")
-	game._on_player_dodged()
-	check(hud.dodge_strength() > 0.0, "a dodge flashes the dodge colour")
-	check(hud.DODGE_FLASH.b > hud.DODGE_FLASH.r and hud.DODGE_FLASH.b > hud.DODGE_FLASH.g, "the dodge flash is blue")
-	check(hud.hurt_strength() == 0.0, "neither is shown as a hit")
 	hud._process(hud.FLASH_TIME + 0.1)
-	check(hud.heal_strength() == 0.0 and hud.dodge_strength() == 0.0, "both fade out")
+	check(hud.heal_strength() == 0.0, "the flash fades out")
+	game.player.hp = game.player.max_hp
+	game._on_heal_collected(5)
+	check(hud.heal_strength() > 0.0, "a kit taken at full HP (banked as points) flashes the same")
+	check(hud.hurt_strength() == 0.0, "a heal is not shown as a hit")
+	game.free()
+
+
+func test_dodge_leaves_a_blue_streak_at_the_ship_and_no_screen_tint() -> void:
+	var game = _new_game()
+	game.player.velocity = Vector2(0, -200)
+	game._on_player_dodged()
+	var flash = null
+	for node in game.world.get_children():
+		if node.get_script() == load("res://scripts/dodge_flash.gd"):
+			flash = node
+	check(flash != null, "a dodge should leave its effect in the world")
+	check(flash.global_position.is_equal_approx(game.player.global_position), "the effect sits where the ship dodged")
+	check(flash.dir.is_equal_approx(Vector2.UP), "the streaks follow the ship's movement")
+	check(flash.COLOR.b > flash.COLOR.r and flash.COLOR.b > flash.COLOR.g, "the effect is blue")
+	check(game.hud_layer.hurt_strength() == 0.0 and game.hud_layer.heal_strength() == 0.0, "a dodge does not tint the screen")
+	flash._physics_process(flash.LIFE + 0.1)
+	check(flash.is_queued_for_deletion(), "the effect removes itself")
 	game.free()
 
 

@@ -31,6 +31,7 @@
 | `scripts/touch_steer.gd` | タッチの移動の決まり（ノードなし）：指を置いた所を中心に、滑らせた方へ進む（見えないスティック。画面のどこでも、どちらの手でも。T-20261209-003） |
 | `scripts/enemy.gd`・`enemy_shot.gd` | 敵（追跡・突進・砲台）と敵弾（周回シールドで反射） |
 | `scripts/gem.gd`・`heal_pickup.gd` | 経験値（段階表示と合体）・回復アイテム |
+| `scripts/dodge_flash.gd` | 移動速度のパッシブで攻撃をかわしたときの演出（残像とスピード線） |
 | `scripts/bullet.gd` | 自機の弾 |
 | `scripts/weapons/` | 武器。`weapon.gd` が基底。blaster（ブラスター）・homing＋missile（誘導弾）・orbit（周回シールド）・nova（衝撃波）・wings（光の翼）・laser（レーザー）・chain（連鎖電撃）・tesseract（テセラクト）・mine（設置機雷）・drain（ドレインリンク）・gravity（重力井戸）・prism（プリズム）・shuttle（シャトルキャノン）・strike（サテライトレイ）・burst（チャージバースト）。`weapon.gd` の `densest_spot` は敵の密集地を探す（重力井戸・サテライトレイが使う） |
 | `scripts/camera_rig.gd` | カメラ（進行方向への先回り・揺れ）。上の帯の半分（44px）だけ狙いを上げ、自機を帯の下の範囲の真ん中に置く。敵の出現位置は自機中心の枠（`spawn_center`・`spawn_rect`）で決め、難しさを変えない |

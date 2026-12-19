@@ -22,6 +22,9 @@ const HURT_SHAKE := Vector2(7.0, 4.0)
 # A faint red haze along the screen edges on the same beat, fading inward (owner, 2026-12-13).
 const HURT_HAZE := Color(1.0, 0.1, 0.15, 0.3)
 const HURT_HAZE_DEPTH := 36.0
+# The same band and haze in green, without the shake: a lump of healing.
+const HEAL_FLASH := Color(0.2, 1.0, 0.45)
+const FLASH_TIME := 0.5
 # At low HP the band stays red and the edge haze pulses slowly until the player heals (owner, 2026-12-13).
 const LOW_HP_RATIO := 0.3
 const LOW_PULSE_PERIOD := 1.6
@@ -40,6 +43,7 @@ var _boss_mark_dir := Vector2.RIGHT
 var _boss_mark_color := BOSS_COLOR
 var _boss_mark_time := 0.0
 var _hurt := 0.0
+var _heal := 0.0
 var _hurt_tint: Control
 var _hurt_haze: Control
 var _low_hp := false
@@ -101,6 +105,15 @@ func flash_hurt() -> void:
 	_hurt = HURT_TIME
 
 
+func flash_heal() -> void:
+	_heal = FLASH_TIME
+
+
+func heal_strength() -> float:
+	var k := clampf(_heal / FLASH_TIME, 0.0, 1.0)
+	return k * k
+
+
 func hurt_strength() -> float:
 	var k := clampf(_hurt / HURT_TIME, 0.0, 1.0)
 	return k * k
@@ -120,17 +133,19 @@ func low_haze_level() -> float:
 
 
 func _process(delta: float) -> void:
-	if _hurt <= 0.0 and not _low_hp and not _hurt_haze.visible:
+	if _hurt <= 0.0 and _heal <= 0.0 and not _low_hp and not _hurt_haze.visible:
 		return
 	_hurt = maxf(0.0, _hurt - delta)
+	_heal = maxf(0.0, _heal - delta)
 	if _low_hp:
 		_pulse_time += delta
 	var k := hurt_strength()
 	offset = Vector2(_shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.x, _shake_rng.randf_range(-1.0, 1.0) * HURT_SHAKE.y) * k
 	_band_level = maxf(k, LOW_BAND if _low_hp else 0.0)
 	var haze := maxf(k, low_haze_level())
-	_hurt_tint.visible = _band_level > 0.0
-	_hurt_haze.visible = haze > 0.0
+	var other := heal_strength()
+	_hurt_tint.visible = _band_level > 0.0 or other > 0.0
+	_hurt_haze.visible = haze > 0.0 or other > 0.0
 	# The haze holds still: only the band shakes.
 	_hurt_haze.position = -offset
 	_haze_level = haze
@@ -140,13 +155,20 @@ func _process(delta: float) -> void:
 
 # Four mitred strips, so the corners join without doubling up.
 func _draw_hurt_haze() -> void:
+	_draw_haze(HURT_HAZE, _haze_level)
+	_draw_haze(Color(HEAL_FLASH, HURT_HAZE.a), heal_strength())
+
+
+func _draw_haze(color: Color, level: float) -> void:
+	if level <= 0.0:
+		return
 	var outer := Rect2(Vector2.ZERO, _hurt_haze.size)
 	var inner := outer.grow(-HURT_HAZE_DEPTH)
 	var o := [outer.position, Vector2(outer.end.x, outer.position.y), outer.end, Vector2(outer.position.x, outer.end.y)]
 	var n := [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y)]
-	var edge := HURT_HAZE
-	edge.a = minf(1.0, HURT_HAZE.a * _haze_level)
-	var clear := Color(HURT_HAZE, 0.0)
+	var edge := color
+	edge.a = minf(1.0, color.a * level)
+	var clear := Color(color, 0.0)
 	for i in 4:
 		var j := (i + 1) % 4
 		_hurt_haze.draw_polygon(PackedVector2Array([o[i], o[j], n[j], n[i]]), PackedColorArray([edge, edge, clear, clear]))
@@ -154,8 +176,15 @@ func _draw_hurt_haze() -> void:
 
 # Over the band, then fading out just below it like the band's own shadow.
 func _draw_hurt_tint() -> void:
-	var tint := HURT_TINT
-	tint.a *= _band_level
+	_draw_tint(HURT_TINT, _band_level)
+	_draw_tint(Color(HEAL_FLASH, HURT_TINT.a), heal_strength())
+
+
+func _draw_tint(color: Color, level: float) -> void:
+	if level <= 0.0:
+		return
+	var tint := color
+	tint.a *= level
 	_hurt_tint.draw_rect(Rect2(0.0, 0.0, 1280.0, 88.0), tint)
 	var clear := tint
 	clear.a = 0.0

@@ -188,12 +188,13 @@ func sfx_gem() -> PackedFloat32Array:
 	])
 
 
+# A soft major chord that swells and fades: healing reads as a bloom, not as a jingle (owner 2026-12-19).
 func sfx_heal() -> PackedFloat32Array:
-	var parts := []
-	for note in [72, 76, 79, 84]:
-		parts.append(s.tone(W.TRIANGLE, 0.07, Synth.midi_hz(note), -1.0, {"release": 0.01}))
-	parts.append(s.tone(W.TRIANGLE, 0.25, Synth.midi_hz(88), -1.0, {"decay": 9.0, "vibrato_hz": 6.0, "vibrato": 0.2}))
-	return s.echo(_tail(Synth.concat(parts), 0.3), 0.09, 0.3, 0.4)
+	var chord := s.silence(1.2)
+	for note in [72, 76, 79]:
+		chord = Synth.mixed(chord, s.tone(W.SINE, 1.0, Synth.midi_hz(note), -1.0,
+			{"attack": 0.3, "release": 0.6, "vibrato_hz": 5.0, "vibrato": 0.08, "gain": 0.16}), 0)
+	return s.echo(_tail(chord, 0.3), 0.11, 0.3, 0.25)
 
 
 func sfx_hurt() -> PackedFloat32Array:

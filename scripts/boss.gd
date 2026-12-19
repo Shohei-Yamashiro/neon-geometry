@@ -462,7 +462,7 @@ func _launch_sortie() -> void:
 			break
 		var at: Vector2 = origins[i % origins.size()]
 		var enemy := EnemyScript.new()
-		enemy.setup("tri", Balance.spawn_pressure(game.elapsed, game.score))
+		enemy.setup("tri", Balance.spawn_pressure(game.elapsed, game.pressure_score()))
 		enemy.died.connect(game._on_enemy_died)
 		game.world.add_child(enemy)
 		enemy.global_position = at + Vector2(randf_range(-10, 10), randf_range(-10, 10))

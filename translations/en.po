@@ -193,8 +193,8 @@ msgstr "Max HP ×"
 msgid "再生"
 msgstr "Regen"
 
-msgid "毎秒、最大HPの一定割合を回復"
-msgstr "Recover a share of max HP every second"
+msgid "毎秒、最大HPの一定割合を回復（HP30%以下で2倍）"
+msgstr "Recover a share of max HP every second (doubled at 30% HP or less)"
 
 msgid "毎秒の回復割合"
 msgstr "Healed per second"
@@ -225,6 +225,24 @@ msgstr "Gain more XP"
 
 msgid "経験値倍率"
 msgstr "XP ×"
+
+msgid "撃破スコアが増加"
+msgstr "Kills score more"
+
+msgid "撃破スコア倍率"
+msgstr "Kill score ×"
+
+msgid "移動中、攻撃をかわす確率が上昇"
+msgstr "Better chance to dodge hits while moving"
+
+msgid "回避率（移動中）"
+msgstr "Dodge (moving)"
+
+msgid "体当たりしてきた敵に反撃"
+msgstr "Enemies that ram you take damage"
+
+msgid "反撃（最大HP比）"
+msgstr "Counter (of max HP)"
 
 msgid "破片"
 msgstr "Shrapnel"
@@ -392,8 +410,8 @@ msgstr "Fires in 4 directions at once"
 msgid "連鎖電撃"
 msgstr "Chain Lightning"
 
-msgid "近くの敵に雷を落とし、そこから近い敵へ次々と連鎖させる"
-msgstr "Strikes a nearby enemy with lightning that chains from enemy to enemy"
+msgid "近くの敵に雷を落とし、そこから近い敵へ枝分かれしながら連鎖させる"
+msgstr "Strikes a nearby enemy with lightning that forks from enemy to enemy"
 
 msgid "連鎖する数が増加"
 msgstr "More chain jumps"
@@ -494,8 +512,8 @@ msgstr "Drain"
 msgid "二重リンク"
 msgstr "Dual Link"
 
-msgid "最寄りの2体と同時につなぐ"
-msgstr "Links the 2 nearest enemies at once"
+msgid "つないだ敵から、その近くの敵へもう1本つなぐ"
+msgstr "The linked enemy passes a second link on to an enemy near it"
 
 msgid "連鎖吸収"
 msgstr "Chain Drain"

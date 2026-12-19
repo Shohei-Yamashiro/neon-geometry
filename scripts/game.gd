@@ -6,6 +6,7 @@ const GemScript := preload("res://scripts/gem.gd")
 const HealScript := preload("res://scripts/heal_pickup.gd")
 const BackgroundScript := preload("res://scripts/background.gd")
 const FxScript := preload("res://scripts/fx.gd")
+const DodgeFlashScript := preload("res://scripts/dodge_flash.gd")
 const AudioScript := preload("res://scripts/audio.gd")
 const TitleDecoScript := preload("res://scripts/title_deco.gd")
 const Palette := preload("res://scripts/palette.gd")
@@ -86,6 +87,8 @@ var level_choices: Array[String] = []
 var enemy_grid := {}
 var score := 0
 var kill_score := 0
+# Points the growth passive added on top of kills; left out of the spawn pressure so the passive does not thicken the horde.
+var growth_score := 0
 var overflow_score := 0
 var cleared := false
 # The boss arrives when the clock reaches TIME_LIMIT; boss_time counts the fight from its arrival.
@@ -342,8 +345,10 @@ func _remaining() -> float:
 
 func _on_enemy_died(at: Vector2, value: int, points: int) -> void:
 	kills += 1
-	kill_score += points
-	score += points
+	var bonus := int(round(float(points) * (player.score_mult - 1.0)))
+	growth_score += bonus
+	kill_score += points + bonus
+	score += points + bonus
 	var gem := GemScript.new()
 	gem.value = value
 	gem.collected.connect(_on_gem_collected)
@@ -368,10 +373,12 @@ func drop_heal(at: Vector2) -> void:
 	kit.global_position = at
 
 
-# At full HP a kit is banked as points instead, so picking one up is never wasted.
+# At full HP a kit is banked as points instead, so picking one up is never wasted. Either way the pickup
+# shows the heal colour, so taking a kit always looks the same.
 func _on_heal_collected(amount: int) -> void:
 	heals_picked += 1
 	audio.play("heal")
+	show_heal()
 	if player.hp >= player.max_hp:
 		score += Balance.HEAL_SCORE
 		heal_score += Balance.HEAL_SCORE
@@ -419,6 +426,23 @@ func _drop_gem(at: Vector2, value: int) -> void:
 	gem.collected.connect(_on_gem_collected)
 	world.add_child(gem)
 	gem.global_position = at
+
+
+# The score that drives the spawns: what the run earned without the growth passive's bonus.
+func pressure_score() -> int:
+	return score - growth_score
+
+
+func _on_player_dodged() -> void:
+	var flash := DodgeFlashScript.new()
+	flash.dir = player.velocity.normalized() if player.velocity != Vector2.ZERO else player.facing
+	world.add_child(flash)
+	flash.global_position = player.global_position
+
+
+# A lump of healing (a kit, the level-up heal, a drain kill): the regen passive's trickle does not call this.
+func show_heal() -> void:
+	hud_layer.flash_heal()
 
 
 func _on_player_hurt(_amount: int) -> void:
@@ -516,6 +540,7 @@ func _overflow_level() -> void:
 	audio.play("levelup")
 	if player.hp < player.max_hp:
 		player.hp = mini(player.max_hp, player.hp + Balance.HEAL_AMOUNT)
+		show_heal()
 		fx.ring(player.global_position, Palette.hdr(Palette.HURT, 1.4), 90.0, 0.4)
 		fx.burst(player.global_position, Palette.hdr(Palette.GEM, 1.4), 14, 300.0)
 	else:
@@ -598,6 +623,9 @@ func _apply_stats() -> void:
 	player.area_mult = float(_passive_value("area", "area"))
 	player.shard_ratio = float(_passive_value("shard", "ratio"))
 	player.xp_mult = float(_passive_value("growth", "xp"))
+	player.score_mult = float(_passive_value("growth", "score"))
+	player.dodge = float(_passive_value("move", "dodge"))
+	player.thorns = float(_passive_value("max_hp", "thorns"))
 	player.armor = float(_passive_value("armor", "armor"))
 	player.regen = float(_passive_value("regen", "regen"))
 	var new_max := int(_passive_value("max_hp", "max_hp"))
@@ -624,6 +652,7 @@ func _build_world() -> void:
 	player.world = world
 	player.died.connect(_on_player_died)
 	player.hurt.connect(_on_player_hurt)
+	player.dodged.connect(_on_player_dodged)
 	world.add_child(player)
 	player.global_position = Vector2.ZERO
 	fx = FxScript.new()

@@ -5,7 +5,7 @@ const BOLT_SEGMENTS := 6
 const BOLT_JITTER := 10.0
 
 var _cd := 0.6
-# Each strike: {"points": PackedVector2Array of hit positions, "age": float, "bolts": Array[PackedVector2Array]}
+# Each strike: {"age": float, "bolts": Array[PackedVector2Array], one jagged line per branch}
 var _strikes: Array[Dictionary] = []
 
 
@@ -35,27 +35,41 @@ func max_targets() -> int:
 	return int(stat("jumps")) + (Balance.CHAIN_MILESTONE_JUMPS if is_milestone() else 0)
 
 
-# Hits first, then hops to the nearest enemy not yet struck; returns how many enemies were hit.
+# Hits first, then forks: every enemy struck passes the bolt on to up to CHAIN_FORK of the nearest enemies not
+# yet struck, generation by generation, until max_targets() are hit. Returns how many enemies were hit.
 func strike(first: Node2D) -> int:
 	Audio.sfx("zap")
-	var hit := {}
-	var points := PackedVector2Array([player.global_position])
+	var hit := {first.get_instance_id(): true}
+	# Each branch: [from, to] positions, for drawing.
+	var branches: Array = []
 	var damage := float(damage_of(stat("damage")))
-	var current := first
 	var jump := area_of(Balance.CHAIN_JUMP)
-	while current != null and hit.size() < max_targets():
-		var at: Vector2 = current.global_position
-		hit[current.get_instance_id()] = true
-		points.append(at)
-		var away := (at - points[points.size() - 2]).normalized()
-		current.take_damage(maxi(1, int(round(damage))), away, KNOCK)
-		if is_special():
-			_discharge(at, int(round(damage * Balance.CHAIN_DISCHARGE_RATIO)), hit)
-		if fx:
-			fx.hit_sparks(at, away, Palette.hdr(Palette.CHAIN, 1.4))
+	# This generation: [enemy, where its bolt came from].
+	var front: Array = [[first, player.global_position]]
+	while not front.is_empty():
+		var next_front: Array = []
+		for entry in front:
+			var current: Node2D = entry[0]
+			var from: Vector2 = entry[1]
+			var at: Vector2 = current.global_position
+			branches.append([from, at])
+			var away := (at - from).normalized()
+			current.take_damage(maxi(1, int(round(damage))), away, KNOCK)
+			if is_special():
+				_discharge(at, int(round(damage * Balance.CHAIN_DISCHARGE_RATIO)), hit)
+			if fx:
+				fx.hit_sparks(at, away, Palette.hdr(Palette.CHAIN, 1.4))
+			for k in Balance.CHAIN_FORK:
+				if hit.size() >= max_targets():
+					break
+				var onward := _next_target(at, jump, hit)
+				if onward == null:
+					break
+				hit[onward.get_instance_id()] = true
+				next_front.append([onward, at])
 		damage *= Balance.CHAIN_FALLOFF
-		current = _next_target(at, jump, hit)
-	_strikes.append({"points": points, "age": 0.0, "bolts": _bolts_for(points)})
+		front = next_front
+	_strikes.append({"age": 0.0, "bolts": _bolts_for(branches)})
 	queue_redraw()
 	return hit.size()
 
@@ -82,11 +96,11 @@ func _discharge(at: Vector2, damage: int, hit: Dictionary) -> void:
 		fx.ring(at, Palette.hdr(Palette.CHAIN, 1.2), area_of(Balance.CHAIN_DISCHARGE_RADIUS), 0.2)
 
 
-func _bolts_for(points: PackedVector2Array) -> Array:
+func _bolts_for(branches: Array) -> Array:
 	var bolts := []
-	for i in range(1, points.size()):
-		var a := points[i - 1]
-		var b := points[i]
+	for branch in branches:
+		var a: Vector2 = branch[0]
+		var b: Vector2 = branch[1]
 		var normal := (b - a).orthogonal().normalized()
 		var bolt := PackedVector2Array([a])
 		for j in range(1, BOLT_SEGMENTS):

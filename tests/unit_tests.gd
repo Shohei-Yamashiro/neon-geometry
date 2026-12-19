@@ -662,17 +662,37 @@ func _sturdy_enemy(game, at: Vector2):
 func test_chain_hits_up_to_its_target_count() -> void:
 	var game = _new_game()
 	var first = null
-	for i in 5:
+	for i in 9:
 		var enemy = _sturdy_enemy(game, Vector2(200 + i * 100, 0))
 		if i == 0:
 			first = enemy
 	game._separate_enemies()
 	game._add_weapon("chain")
 	var chain = game.weapons["chain"]
-	check(chain.strike(first) == 3, "Lv1 chain should hit 3 enemies")
+	var lv1: int = Balance.WEAPONS["chain"]["jumps"][0]
+	check(chain.strike(first) == lv1, "Lv1 chain should hit %d enemies" % lv1)
 	chain.level = Balance.MILESTONE_STAGE
 	check(chain.max_targets() == int(chain.stat("jumps")) + Balance.CHAIN_MILESTONE_JUMPS, "milestone adds jumps")
-	check(chain.strike(first) == 5, "milestone chain should reach all 5 enemies in range")
+	check(chain.strike(first) == 9, "milestone chain should reach all 9 enemies in range")
+	game.free()
+
+
+func test_chain_forks_from_every_enemy_it_strikes() -> void:
+	var game = _new_game()
+	var first = _sturdy_enemy(game, Vector2(200, 0))
+	var up = _sturdy_enemy(game, Vector2(260, -90))
+	var down = _sturdy_enemy(game, Vector2(260, 90))
+	# Only reachable from `up` and from `down`: a single line could take just one of them.
+	var far_up = _sturdy_enemy(game, Vector2(300, -220))
+	var far_down = _sturdy_enemy(game, Vector2(300, 220))
+	game._separate_enemies()
+	game._add_weapon("chain")
+	var chain = game.weapons["chain"]
+	check(chain.strike(first) == 5, "the bolt should fork to both sides and go on from each")
+	var base := int(chain.stat("damage"))
+	check(first.hp == 100000 - base, "the first enemy takes the full damage")
+	check(up.hp == down.hp and up.hp == 100000 - int(round(float(base) * Balance.CHAIN_FALLOFF)), "both forks of one generation hit equally")
+	check(far_up.hp == far_down.hp and far_up.hp < 100000, "each fork carries on to the enemy beyond it")
 	game.free()
 
 
@@ -1039,6 +1059,66 @@ func test_drain_holds_fire_at_low_hp() -> void:
 	game.free()
 
 
+func test_drain_milestone_chains_on_from_the_linked_enemy() -> void:
+	var game = _new_game()
+	game._add_weapon("drain")
+	var drain = game.weapons["drain"]
+	drain.level = Balance.MILESTONE_STAGE
+	var p = game.player
+	p.hp = 60
+	var origin: Vector2 = p.global_position
+	var first = _sturdy_enemy(game, origin + Vector2(200, 0))
+	# Nearer to the ship than `onward` is, but farther from the first linked enemy.
+	var other = _sturdy_enemy(game, origin + Vector2(-240, 0))
+	var onward = _sturdy_enemy(game, origin + Vector2(420, 0))
+	game._separate_enemies()
+	drain._cd = 0.0
+	drain._physics_process(1.0 / 60.0)
+	check(drain.links.size() == 2, "the milestone should make two links")
+	check(drain.links[0]["target"] == first, "the first link goes to the enemy nearest the ship")
+	check(drain.links[1]["target"] == onward, "the second link goes on from the linked enemy, not from the ship")
+	check(drain.link_origin(drain.links[1]).is_equal_approx(first.global_position), "the second link starts at the first linked enemy")
+	check(onward.hp < 100000 and other.hp == 100000, "the chained enemy is drained too")
+	first.alive = false
+	check(drain.link_origin(drain.links[1]).is_equal_approx(origin), "with the first enemy gone the link falls back to the ship")
+	game.free()
+
+
+func test_hud_flashes_green_on_a_heal() -> void:
+	var game = _new_game()
+	var hud = game.hud_layer
+	check(hud.heal_strength() == 0.0, "no flash to begin with")
+	game.player.hp = game.player.max_hp - 10
+	game._on_heal_collected(5)
+	check(hud.heal_strength() > 0.0, "picking up a kit while hurt flashes the heal colour")
+	check(hud.HEAL_FLASH.g > hud.HEAL_FLASH.r and hud.HEAL_FLASH.g > hud.HEAL_FLASH.b, "the heal flash is green")
+	hud._process(hud.FLASH_TIME + 0.1)
+	check(hud.heal_strength() == 0.0, "the flash fades out")
+	game.player.hp = game.player.max_hp
+	game._on_heal_collected(5)
+	check(hud.heal_strength() > 0.0, "a kit taken at full HP (banked as points) flashes the same")
+	check(hud.hurt_strength() == 0.0, "a heal is not shown as a hit")
+	game.free()
+
+
+func test_dodge_leaves_a_blue_streak_at_the_ship_and_no_screen_tint() -> void:
+	var game = _new_game()
+	game.player.velocity = Vector2(0, -200)
+	game._on_player_dodged()
+	var flash = null
+	for node in game.world.get_children():
+		if node.get_script() == load("res://scripts/dodge_flash.gd"):
+			flash = node
+	check(flash != null, "a dodge should leave its effect in the world")
+	check(flash.global_position.is_equal_approx(game.player.global_position), "the effect sits where the ship dodged")
+	check(flash.dir.is_equal_approx(Vector2.UP), "the streaks follow the ship's movement")
+	check(flash.COLOR.b > flash.COLOR.r and flash.COLOR.b > flash.COLOR.g, "the effect is blue")
+	check(game.hud_layer.hurt_strength() == 0.0 and game.hud_layer.heal_strength() == 0.0, "a dodge does not tint the screen")
+	flash._physics_process(flash.LIFE + 0.1)
+	check(flash.is_queued_for_deletion(), "the effect removes itself")
+	game.free()
+
+
 func test_drain_special_jumps_on_kill() -> void:
 	var game = _new_game()
 	game._add_weapon("drain")
@@ -1334,6 +1414,8 @@ func test_prism_burns_the_toughest_and_ramps_up() -> void:
 	var prism = game.weapons["prism"]
 	prism._physics_process(0.01)
 	check(prism.beams[0]["target"] == tough, "the beam should pick the enemy with the most HP, not the nearest")
+	check(tough.hp == 100000, "the beam does not burn before it has reached the target")
+	_prism_reach(prism)
 	check(tough.hp == 100000 - int(prism.stat("damage")), "the first tick does base damage")
 	check(is_equal_approx(prism.ramp_of(Balance.PRISM_RAMP_TIME), float(prism.stat("ramp"))), "a held beam reaches the level's ramp")
 	prism.beams[0]["held"] = Balance.PRISM_RAMP_TIME
@@ -1347,6 +1429,18 @@ func test_prism_burns_the_toughest_and_ramps_up() -> void:
 	game.free()
 
 
+# Steps the prism until every beam with a target touches it.
+func _prism_reach(prism) -> void:
+	for step in 200:
+		var all_there := true
+		for beam in prism.beams:
+			if beam["target"] != null and not (beam["tip"] as Vector2).is_equal_approx(beam["end"]):
+				all_there = false
+		if all_there and prism.beams.size() == prism.beam_count():
+			return
+		prism._physics_process(0.01)
+
+
 func test_prism_special_scatters_on_a_kill() -> void:
 	var game = _new_game()
 	var target = _sturdy_enemy(game, Vector2(300, 0))
@@ -1356,7 +1450,7 @@ func test_prism_special_scatters_on_a_kill() -> void:
 	game._add_weapon("prism")
 	var prism = game.weapons["prism"]
 	prism.level = Balance.SPECIAL_STAGE
-	prism._physics_process(0.01)
+	_prism_reach(prism)
 	check(prism.beams[0]["target"] == target, "the first beam is on the toughest")
 	target.hp = 1
 	prism.beams[0]["tick"] = 0.0
@@ -2702,4 +2796,176 @@ func test_waves_come_and_go() -> void:
 	game.spawner.ring_cd = 100.0
 	game.spawner.update(DT)
 	check(game.spawner.ring_cd <= Balance.ring_interval(Balance.spawn_density(game.elapsed, game.score)), "a wave opens with a ring at once")
+	game.free()
+
+
+# --- Passive side effects (T-20261213-002): every passive needs a reason to be taken ---
+
+func test_move_passive_dodges_only_on_the_move() -> void:
+	var game = _new_game()
+	var player = game.player
+	player.dodge = 1.0
+	player.velocity = Vector2(100, 0)
+	var hp: int = player.hp
+	check(player.take_hit(20) and player.hp == hp, "a certain dodge on the move should cost no HP")
+	check(not player.take_hit(20), "a dodged hit still starts the invulnerability window")
+	player._hurt_cd = 0.0
+	player.velocity = Vector2.ZERO
+	player.take_hit(20)
+	check(player.hp < hp, "standing still never dodges")
+	check(float(Balance.PASSIVES["move"]["dodge"][0]) == 0.0, "no dodge without the passive")
+	game.free()
+
+
+func test_regen_passive_speeds_up_at_low_hp() -> void:
+	var game = _new_game()
+	var player = game.player
+	player.regen = 0.01
+	player.hp = 90
+	player._regenerate(10.0)
+	check(player.hp == 100, "regen restores 1% of max HP per second above the low-HP line")
+	player.hp = 20
+	player._regen_carry = 0.0
+	player._regenerate(1.0)
+	check(player.hp == 20 + int(Balance.REGEN_LOW_MULT), "regen works faster at low HP, got %d" % player.hp)
+	game.free()
+
+
+func test_max_hp_passive_strikes_back_at_rammers() -> void:
+	var game = _new_game()
+	var player = game.player
+	var enemy = _spawn(game, "tri", player.global_position + Vector2(10, 0))
+	enemy.set_physics_process(false)
+	game._separate_enemies()
+	enemy.global_position = player.global_position + Vector2(10, 0)
+	var before: int = enemy.hp
+	player._hurt_cd = 0.0
+	player._contact_damage(0.0)
+	check(enemy.hp == before, "without the passive a ram costs the enemy nothing")
+	game.passives["max_hp"] = Balance.MAX_STAGE
+	game._apply_stats()
+	player._hurt_cd = 0.0
+	enemy.global_position = player.global_position + Vector2(10, 0)
+	player._contact_damage(0.0)
+	var expected := int(round(float(player.max_hp) * float(Balance.PASSIVES["max_hp"]["thorns"][Balance.MAX_STAGE])))
+	check(before - enemy.hp == expected, "the rammer should take %d, took %d" % [expected, before - enemy.hp])
+	game.free()
+
+
+func test_growth_passive_adds_score_without_thickening_the_horde() -> void:
+	var game = _new_game()
+	game.passives["growth"] = Balance.MAX_STAGE
+	game._apply_stats()
+	game._on_enemy_died(Vector2.ZERO, 1, 100)
+	var mult := float(Balance.PASSIVES["growth"]["score"][Balance.MAX_STAGE])
+	check(game.score == int(round(100.0 * mult)), "growth should multiply kill points, got %d" % game.score)
+	check(game.pressure_score() == 100, "the spawn pressure reads the score without the growth bonus")
+	game.free()
+
+
+func test_prism_fades_on_a_kill_and_grows_a_new_beam_from_the_crystal() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
+	var me: Vector2 = game.player.global_position
+	var first = _spawn(game, "tri", me + Vector2(120, 0))
+	first.hp = 2
+	var second = _spawn(game, "tri", me + Vector2(0, 120))
+	second.hp = 1
+	prism._physics_process(DT)
+	check(first.alive and second.alive, "nothing is burnt before the beam has reached it")
+	_prism_reach(prism)
+	check(not first.alive and second.alive, "the beam burns the tougher one when it gets there")
+	check(prism.fades.size() == 1 and (prism.fades[0]["to"] as Vector2).is_equal_approx(me + Vector2(120, 0)),
+		"the beam is left fading on the spot of its kill")
+	prism._physics_process(DT)
+	check(prism.beams[0]["target"] == second, "the beam picks the next target")
+	check((prism.beams[0]["tip"] as Vector2).distance_to(prism.crystals[0]) < prism.BEAM_EXTEND * DT + 1.0,
+		"the new beam starts again from the crystal instead of jumping across from the last target")
+	check(second.alive, "the next target is not burnt before the new beam arrives")
+	for step in int(prism.FADE_TIME / DT) + 2:
+		prism._physics_process(DT)
+	check(not second.alive, "the new beam finishes the next target once it arrives")
+	for step in int(prism.FADE_TIME / DT) + 2:
+		prism._physics_process(DT)
+	check(prism.fades.is_empty(), "the left-behind beams fade out")
+	game.free()
+
+
+func test_prism_range_and_out_of_range_targets() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
+	var me: Vector2 = game.player.global_position
+	var far = _spawn(game, "tri", me + Vector2(Balance.PRISM_RANGE + 80.0, 0))
+	check(prism.toughest_enemy() == null, "an enemy past PRISM_RANGE is not a target")
+	far.global_position = me + Vector2(Balance.PRISM_RANGE - 20.0, 0)
+	far.hp = 100000
+	_prism_reach(prism)
+	check(prism.beams[0]["target"] == far, "an enemy inside PRISM_RANGE is")
+	far.global_position = me + Vector2(Balance.PRISM_RANGE * 1.2, 0)
+	prism._physics_process(DT)
+	check(prism.beams[0]["target"] == null and prism.fades.size() == 1, "a target that gets away is let go and its beam fades")
+	game.free()
+
+
+func test_prism_prefers_near_enemies_and_lets_go_of_far_ones() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
+	var me: Vector2 = game.player.global_position
+	var far = _spawn(game, "hepta", me + Vector2(Balance.PRISM_NEAR_RANGE + 80.0, 0))
+	far.hp = 100000
+	_prism_reach(prism)
+	check(prism.beams[0]["target"] == far, "with nothing near, the beam reaches out to the far range")
+	var near = _spawn(game, "tri", me + Vector2(Balance.PRISM_NEAR_RANGE - 60.0, 0))
+	near.hp = 500
+	check(prism.toughest_enemy() == near, "an enemy within the near range wins over a tougher far one")
+	prism._physics_process(DT)
+	check(prism.beams[0]["target"] == near, "a far target is let go once something comes near")
+	check(prism.fades.size() == 1, "the beam on the far target is left fading")
+	game.free()
+
+
+func test_prism_milestone_adds_a_second_crystal_with_its_own_beam() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
+	prism._physics_process(DT)
+	check(prism.crystals.size() == 1, "one crystal below the milestone")
+	prism.level = Balance.MILESTONE_STAGE
+	for step in 120:
+		prism._physics_process(DT)
+	check(prism.crystals.size() == 2, "the milestone adds a second crystal")
+	check(prism.crystals[0].distance_to(prism.crystals[1]) > prism.CRYSTAL_APART, "the two crystals float apart")
+	var me: Vector2 = game.player.global_position
+	var a = _spawn(game, "tri", me + Vector2(200, 0))
+	var b = _spawn(game, "tri", me + Vector2(-200, 0))
+	a.hp = 100000
+	b.hp = 90000
+	prism._physics_process(DT)
+	for i in 2:
+		check((prism.beams[i]["tip"] as Vector2).distance_to(prism.crystals[i]) < prism.BEAM_EXTEND * DT + 1.0,
+			"beam %d should grow out of its own crystal" % i)
+	game.free()
+
+
+func test_tesseract_does_not_shove_boss_parts_off_the_boss() -> void:
+	var game = _new_game()
+	game.elapsed = Balance.TIME_LIMIT
+	game._spawn_boss()
+	game._add_weapon("tesseract")
+	var cubes = game.weapons["tesseract"]
+	cubes._cd = 999.0
+	var core = game.boss.core
+	var before: Vector2 = core.global_position
+	cubes.cubes.append({"pos": before + Vector2(4, 0), "start": before, "dir": Vector2.RIGHT,
+		"age": Balance.TESSERACT_SLIDE_TIME + 0.1, "life": 99.0, "phase": 0.0, "touched": {}})
+	cubes._hold(cubes.cubes[0])
+	check(core.global_position == before, "a cube resting on the boss must not move its core")
+	var enemy = _spawn(game, "tri", before + Vector2(300, 0))
+	game._separate_enemies()
+	cubes.cubes[0]["pos"] = enemy.global_position + Vector2(4, 0)
+	cubes._hold(cubes.cubes[0])
+	check(enemy.global_position.distance_to(cubes.cubes[0]["pos"]) >= cubes.radius(), "ordinary enemies are still pushed out")
 	game.free()

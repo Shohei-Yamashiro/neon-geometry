@@ -116,7 +116,9 @@ const PASSIVES := {
 	"move": {
 		"name": "移動速度",
 		"speed": [230.0, 245.0, 260.0, 275.0, 290.0, 310.0],
-		"stats": [["speed", "移動速度が増加", "移動速度倍率"]],
+		# Chance that a hit taken while moving misses.
+		"dodge": [0.0, 0.05, 0.1, 0.15, 0.2, 0.25],
+		"stats": [["speed", "移動速度が増加", "移動速度倍率"], ["dodge", "移動中、攻撃をかわす確率が上昇", "回避率（移動中）"]],
 	},
 	"magnet": {
 		"name": "回収範囲",
@@ -126,17 +128,19 @@ const PASSIVES := {
 	"max_hp": {
 		"name": "最大HP",
 		"max_hp": [PLAYER_MAX_HP, 115, 130, 150, 170, 200],
-		"stats": [["max_hp", "最大HPが増加（増えた分だけ回復）", "最大HP倍率"]],
+		# Share of max HP dealt back to every enemy whose ram lands.
+		"thorns": [0.0, 0.1, 0.15, 0.2, 0.25, 0.3],
+		"stats": [["max_hp", "最大HPが増加（増えた分だけ回復）", "最大HP倍率"], ["thorns", "体当たりしてきた敵に反撃", "反撃（最大HP比）"]],
 	},
 	"regen": {
 		"name": "再生",
 		# Fraction of max HP restored per second, so it grows with the max HP passive.
 		"regen": [0.0, 0.004, 0.007, 0.01, 0.014, 0.018],
-		"stats": [["regen", "毎秒、最大HPの一定割合を回復", "毎秒の回復割合"]],
+		"stats": [["regen", "毎秒、最大HPの一定割合を回復（HP30%以下で2倍）", "毎秒の回復割合"]],
 	},
 	"area": {
 		"name": "効果範囲",
-		"area": [1.0, 1.15, 1.3, 1.45, 1.6, 1.8],
+		"area": [1.0, 1.2, 1.4, 1.6, 1.8, 2.0],
 		"stats": [["area", "爆発・波・刃などの範囲とレーザーの太さが拡大", "範囲倍率"]],
 	},
 	"armor": {
@@ -148,7 +152,9 @@ const PASSIVES := {
 	"growth": {
 		"name": "成長",
 		"xp": [1.0, 1.12, 1.25, 1.4, 1.55, 1.7],
-		"stats": [["xp", "獲得経験値が増加", "経験値倍率"]],
+		# Multiplier on kill points. The extra is kept out of the spawn pressure (game.pressure_score).
+		"score": [1.0, 1.05, 1.1, 1.15, 1.2, 1.25],
+		"stats": [["xp", "獲得経験値が増加", "経験値倍率"], ["score", "撃破スコアが増加", "撃破スコア倍率"]],
 	},
 	"shard": {
 		"name": "破片",
@@ -157,6 +163,10 @@ const PASSIVES := {
 		"stats": [["ratio", "倒した敵が割れ、破片が近くの敵に当たる", "破片の威力（最大HP比）"]],
 	},
 }
+# The regen passive works this much faster while HP is at or under this share of the maximum.
+const REGEN_LOW_HP := 0.3
+const REGEN_LOW_MULT := 2.0
+const THORNS_KNOCK := 6.0
 const BLASTER_SPECIAL_PIERCE := 3
 # Weapons get a noticeable boost here, a step on the way to the special.
 const MILESTONE_STAGE := 3
@@ -180,9 +190,9 @@ const WEAPONS := {
 	"homing": {
 		"name": "誘導弾",
 		"desc": "近くの敵へ曲がりながら飛ぶミサイルを撃つ",
-		"damage": [6, 8, 9, 11, 13],
-		"count": [3, 3, 4, 4, 5],
-		"interval": [1.4, 1.3, 1.2, 1.1, 1.0],
+		"damage": [7, 10, 11, 13, 16],
+		"count": [3, 4, 4, 5, 5],
+		"interval": [1.2, 1.1, 1.0, 0.95, 0.85],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["count", "発射数が増加", "発射数"], ["interval", "攻撃速度が上昇", "攻撃速度（/秒）"]],
 		"milestone": "貫通ミサイル",
 		"milestone_desc": "ミサイルが敵を2体まで貫通する",
@@ -228,9 +238,9 @@ const WEAPONS := {
 	"laser": {
 		"name": "レーザー",
 		"desc": "近い敵の方向へ、一直線に貫くビームを放つ",
-		"damage": [20, 26, 33, 41, 50],
-		"width": [12.0, 13.0, 15.0, 16.0, 18.0],
-		"interval": [2.0, 1.8, 1.6, 1.45, 1.3],
+		"damage": [24, 31, 40, 49, 60],
+		"width": [16.0, 17.0, 19.0, 21.0, 23.0],
+		"interval": [1.5, 1.35, 1.2, 1.1, 1.0],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["width", "ビームが太くなる", "太さ"], ["interval", "攻撃速度が上昇", "攻撃速度（/秒）"]],
 		"milestone": "前後レーザー",
 		"milestone_desc": "前と後ろの2方向に同時に照射する",
@@ -239,10 +249,10 @@ const WEAPONS := {
 	},
 	"chain": {
 		"name": "連鎖電撃",
-		"desc": "近くの敵に雷を落とし、そこから近い敵へ次々と連鎖させる",
-		"damage": [12, 15, 19, 24, 30],
-		"jumps": [3, 3, 4, 4, 5],
-		"interval": [1.6, 1.5, 1.4, 1.3, 1.2],
+		"desc": "近くの敵に雷を落とし、そこから近い敵へ枝分かれしながら連鎖させる",
+		"damage": [10, 13, 16, 20, 25],
+		"jumps": [8, 9, 10, 12, 14],
+		"interval": [1.3, 1.2, 1.1, 1.05, 0.95],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["jumps", "連鎖する数が増加", "連鎖数"], ["interval", "攻撃速度が上昇", "攻撃速度（/秒）"]],
 		"milestone": "連鎖強化",
 		"milestone_desc": "連鎖する数が2増える",
@@ -252,7 +262,7 @@ const WEAPONS := {
 	"tesseract": {
 		"name": "テセラクト",
 		"desc": "進行方向へ4次元立方体を放つ。止まるまでは敵を押し出して削り、止まった後は敵と敵弾を通さない壁になる",
-		"damage": [10, 13, 16, 20, 25],
+		"damage": [16, 21, 26, 32, 40],
 		"life": [3.0, 3.5, 4.0, 4.5, 5.0],
 		"interval": [2.4, 2.2, 2.0, 1.8, 1.6],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["life", "持続時間が伸びる", "持続時間"], ["interval", "発射速度が上昇", "発射速度（/秒）"]],
@@ -283,7 +293,7 @@ const WEAPONS := {
 		"interval": [1.8, 1.7, 1.6, 1.5, 1.4],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["drain", "吸収率が上昇", "吸収率"], ["interval", "攻撃速度が上昇", "攻撃速度（/秒）"]],
 		"milestone": "二重リンク",
-		"milestone_desc": "最寄りの2体と同時につなぐ",
+		"milestone_desc": "つないだ敵から、その近くの敵へもう1本つなぐ",
 		"special": "連鎖吸収",
 		"special_desc": "つないだ敵を倒すと、近くの敵へ線が自動で移る",
 	},
@@ -302,7 +312,7 @@ const WEAPONS := {
 	"prism": {
 		"name": "プリズム",
 		"desc": "一番HPの多い敵に光を集めて焼く。当て続けるほど威力が上がる",
-		"damage": [4, 5, 6, 8, 10],
+		"damage": [6, 8, 9, 12, 15],
 		# Damage multiplier reached after holding one target for PRISM_RAMP_TIME.
 		"ramp": [2.0, 2.2, 2.5, 2.7, 3.0],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["ramp", "威力の上がり幅が増加", "最大倍率"]],
@@ -314,9 +324,9 @@ const WEAPONS := {
 	"shuttle": {
 		"name": "シャトルキャノン",
 		"desc": "近い敵へ光弾を撃ち出す。弾は敵を貫き、折り返して自機へ戻ってくる",
-		"damage": [10, 13, 16, 20, 26],
+		"damage": [13, 17, 21, 26, 34],
 		"range": [260.0, 280.0, 300.0, 320.0, 340.0],
-		"interval": [1.8, 1.65, 1.5, 1.4, 1.3],
+		"interval": [1.35, 1.25, 1.15, 1.05, 1.0],
 		"stats": [["damage", "ダメージが増加", "ダメージ"], ["range", "飛距離が伸びる", "飛距離"], ["interval", "攻撃速度が上昇", "攻撃速度（/秒）"]],
 		"milestone": "二連装",
 		"milestone_desc": "反対側にも同時にもう1発撃つ",
@@ -365,18 +375,22 @@ const GRAVITY_PULL := 80.0
 const GRAVITY_PULL_SHARE := 0.5
 const GRAVITY_COLLAPSE_RATIO := 4.0
 const GRAVITY_SPECIAL_RADIUS := 175.0
+# The beam burns the toughest enemy within PRISM_NEAR_RANGE, the ones bearing down on the ship. Only when
+# nothing is that close does it reach out to PRISM_RANGE (680 bot runs: clear rate of prism holders 43% -> 52%,
+# owner 2026-12-18).
 const PRISM_RANGE := 560.0
+const PRISM_NEAR_RANGE := 340.0
 const PRISM_TICK := 0.2
-const PRISM_RAMP_TIME := 3.0
+const PRISM_RAMP_TIME := 2.0
 const PRISM_BURST_RADIUS := 80.0
 const PRISM_BURST_RATIO := 5.0
 const SHUTTLE_AIM_RANGE := 420.0
-const SHUTTLE_SPEED := 620.0
-const SHUTTLE_RETURN_SPEED := 780.0
+const SHUTTLE_SPEED := 720.0
+const SHUTTLE_RETURN_SPEED := 900.0
 const SHUTTLE_RETURN_ACCEL := 2600.0
 const SHUTTLE_TURN_PAUSE := 0.08
-const SHUTTLE_SIZE := 13.0
-const SHUTTLE_SPECIAL_SIZE := 19.0
+const SHUTTLE_SIZE := 18.0
+const SHUTTLE_SPECIAL_SIZE := 26.0
 # Narrowed from 520 so strikes land on the crowds closing in, not past the screen edge (owner 2026-12-13).
 const STRIKE_RANGE := 380.0
 const STRIKE_DELAY := 0.7
@@ -397,8 +411,10 @@ const BURST_OVERCHARGE := 2.0
 const BURST_RING := 110.0
 const BURST_RING_RATIO := 0.5
 const CHAIN_RANGE := 380.0
-const CHAIN_JUMP := 160.0
-const CHAIN_FALLOFF := 0.9
+const CHAIN_JUMP := 200.0
+# Every enemy struck passes the bolt on to this many others; the damage falls off once per generation.
+const CHAIN_FORK := 2
+const CHAIN_FALLOFF := 0.95
 const CHAIN_MILESTONE_JUMPS := 2
 const CHAIN_DISCHARGE_RADIUS := 60.0
 const CHAIN_DISCHARGE_RATIO := 0.5
@@ -411,7 +427,7 @@ const TESSERACT_TRIGGER := 320.0
 const TESSERACT_SPREAD := 0.25
 const TESSERACT_HIT_TICK := 0.25
 const TESSERACT_REST_TICK := 0.4
-const TESSERACT_REST_RATIO := 0.5
+const TESSERACT_REST_RATIO := 0.8
 const MINE_LIFETIME := 8.0
 const MINE_ARM_TIME := 0.3
 const MINE_TRIGGER := 24.0
@@ -508,7 +524,9 @@ const LASER_SHOW := 0.32
 # --- Experience ---
 const XP_FIRST := 5
 const XP_STEP := 3
-const XP_CURVE := 0.12
+# A little steeper than the first release (0.12): it offsets the stronger weapons and passives of T-20261213-002,
+# keeping the bot clear rate where the owner tuned it (680 runs each at 0.16, 0.19 and 0.22).
+const XP_CURVE := 0.19
 
 # --- Enemies: kind -> stats. Weak triangles dominate early, tougher shapes join later ---
 const ENEMY_KINDS := {

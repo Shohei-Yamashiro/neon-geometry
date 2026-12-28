@@ -89,6 +89,8 @@ var score := 0
 var kill_score := 0
 # Points the growth passive added on top of kills; left out of the spawn pressure so the passive does not thicken the horde.
 var growth_score := 0
+# Kill points withheld during the boss fight; only the spawn pressure counts them.
+var unscored_points := 0
 var overflow_score := 0
 var cleared := false
 # The boss arrives when the clock reaches TIME_LIMIT; boss_time counts the fight from its arrival.
@@ -348,10 +350,15 @@ func _on_enemy_died(at: Vector2, value: int, points: int) -> void:
 	if phase == Phase.GAME_OVER:
 		return
 	kills += 1
-	var bonus := int(round(float(points) * (player.score_mult - 1.0)))
-	growth_score += bonus
-	kill_score += points + bonus
-	score += points + bonus
+	if boss != null:
+		# Small enemies are worth nothing during the boss fight, so stalling never beats finishing it
+		# (owner 2026-12-28). The spawns still count them, which keeps the fight as hard as before.
+		unscored_points += points
+	else:
+		var bonus := int(round(float(points) * (player.score_mult - 1.0)))
+		growth_score += bonus
+		kill_score += points + bonus
+		score += points + bonus
 	var gem := GemScript.new()
 	gem.value = value
 	gem.collected.connect(_on_gem_collected)
@@ -433,9 +440,10 @@ func _drop_gem(at: Vector2, value: int) -> void:
 	gem.global_position = at
 
 
-# The score that drives the spawns: what the run earned without the growth passive's bonus.
+# The score that drives the spawns: what the run earned without the growth passive's bonus, plus the kills
+# the boss fight leaves unscored.
 func pressure_score() -> int:
-	return score - growth_score
+	return score - growth_score + unscored_points
 
 
 func _on_player_dodged() -> void:

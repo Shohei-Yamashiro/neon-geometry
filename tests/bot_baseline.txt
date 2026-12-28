@@ -1,10 +1,10 @@
 # policy seed outcome time score  (regenerate with: ./tests/run_tests.ps1 -UpdateBaseline)
-casual 1 DIED 170.8 48690
+casual 1 DIED 172.7 51670
 casual 2 DIED 181.4 64719
-casual 3 CLEARED 281.8 252130
+casual 3 CLEARED 281.8 229900
 idle 1 DIED 124.8 18942
-idle 2 DIED 90.2 5685
-idle 3 DIED 277.8 262197
+idle 2 DIED 99.1 7415
+idle 3 DIED 277.8 231962
 kite 1 DIED 177.3 53800
-kite 2 CLEARED 261.6 265888
-kite 3 CLEARED 329.5 312623
+kite 2 CLEARED 282.5 207810
+kite 3 CLEARED 329.5 246859

@@ -2888,6 +2888,22 @@ func test_growth_passive_adds_score_without_thickening_the_horde() -> void:
 	game.free()
 
 
+func test_kills_during_the_boss_fight_score_nothing() -> void:
+	var game = _new_game()
+	game.passives["growth"] = Balance.MAX_STAGE
+	game._apply_stats()
+	game.elapsed = Balance.TIME_LIMIT
+	game._spawn_boss()
+	_finish_entry(game)
+	game._on_enemy_died(Vector2.ZERO, 1, 100)
+	check(game.score == 0 and game.kill_score == 0, "a small enemy scores nothing during the boss fight, got %d" % game.score)
+	check(game.kills == 1, "the kill itself is still counted")
+	check(game.pressure_score() == 100, "the spawn pressure still counts the kill, so the fight is as hard as before")
+	game.boss.pods[0].take_damage(Balance.BOSS_POD_HP, Vector2.ZERO)
+	check(game.score == Balance.BOSS_PART_SCORE, "a broken plate still scores")
+	game.free()
+
+
 func test_nothing_scores_after_the_run_is_decided() -> void:
 	var game = _boss_game()
 	_finish_entry(game)

@@ -58,6 +58,10 @@ func _physics_process(delta: float) -> void:
 	for i in beams.size():
 		var held = beams[i]["target"]
 		if held == null:
+			# An enemy something else finished is freed by now and compares equal to null: a beam that is
+			# still lit had a target, so it is let go like any other.
+			if beams[i]["lit"]:
+				_let_go(i)
 			continue
 		if not _alive(held):
 			_let_go(i)

@@ -78,7 +78,7 @@ func _next_target(from: Vector2, jump: float, hit: Dictionary) -> Node2D:
 	var best: Node2D = null
 	var best_dist := jump * jump
 	for node in game.query_enemies(from, jump):
-		if not is_instance_valid(node) or not node.alive or hit.has(node.get_instance_id()):
+		if not is_instance_valid(node) or not node.alive or not is_target(node) or hit.has(node.get_instance_id()):
 			continue
 		var dist := from.distance_squared_to(node.global_position)
 		if dist <= best_dist:

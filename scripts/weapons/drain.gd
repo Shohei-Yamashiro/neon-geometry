@@ -105,7 +105,7 @@ func _alive(target) -> bool:
 func _nearest_enemies(from: Vector2, reach: float, count: int, skip: Dictionary) -> Array:
 	var found: Array = []
 	for node in game.query_enemies(from, reach):
-		if not _alive(node) or skip.has(node.get_instance_id()):
+		if not _alive(node) or not is_target(node) or skip.has(node.get_instance_id()):
 			continue
 		var dist := from.distance_squared_to(node.global_position)
 		if dist <= reach * reach:

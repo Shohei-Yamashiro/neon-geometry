@@ -194,7 +194,7 @@ func _draw_tint(color: Color, level: float) -> void:
 
 func refresh(game) -> void:
 	var xp_ratio := float(game.xp) / float(maxi(1, game.xp_to_next))
-	_status.set_values(game.level, xp_ratio, int(game.player.hp), int(game.player.max_hp), game.elapsed)
+	_status.set_values(game.level, xp_ratio, int(game.player.hp), int(game.player.max_hp), game.run_time())
 	set_low_hp(game.player.hp > 0 and game.player.hp <= game.player.max_hp * LOW_HP_RATIO)
 	_refresh_boss(game)
 	if not game.boss_active():

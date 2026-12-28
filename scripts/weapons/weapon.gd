@@ -70,6 +70,12 @@ func nearest_enemy(max_dist: float = INF) -> Node2D:
 	return best
 
 
+# Grid queries also return the boss's guarded parts, which take no damage. Those stay out of the "enemies"
+# group (see boss_part.gd), so weapons that pick single targets from a query skip them with this.
+func is_target(node: Node) -> bool:
+	return node.is_in_group("enemies")
+
+
 func enemies_in_circle(at: Vector2, radius: float) -> Array:
 	var result: Array = []
 	for node in game.query_enemies(at, radius + Balance.ENEMY_QUERY_MARGIN):

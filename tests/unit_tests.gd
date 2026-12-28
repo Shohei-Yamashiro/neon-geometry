@@ -2752,6 +2752,31 @@ func test_boss_parts_shrug_off_crowd_control() -> void:
 	game.free()
 
 
+func test_drain_skips_guarded_boss_parts() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	var p = game.player
+	game._add_weapon("drain")
+	var drain = game.weapons["drain"]
+	drain.level = Balance.MAX_STAGE
+	boss.global_position = p.global_position + Vector2(0, -200)
+	p.hp = 60
+	drain._cd = 0.0
+	_run(game, drain, 0.5)
+	check(drain.links.is_empty() and p.hp == 60, "while every part is guarded the drain neither links nor heals, hp %d" % p.hp)
+	_finish_entry(game)
+	boss.global_position = p.global_position + Vector2(0, -200)
+	drain._cd = 0.0
+	drain._physics_process(DT)
+	check(drain.links.size() == 2, "in the armour stage the milestone still makes two links, got %d" % drain.links.size())
+	for link in drain.links:
+		check(link["target"] != boss.core, "no link goes to the guarded core")
+	# Once open the core is a target like any other.
+	boss.core.set_guarded(false)
+	check(drain._nearest_enemies(boss.global_position, 10.0, 1, {}) == [boss.core], "an open core can be linked")
+	game.free()
+
+
 func test_boss_fight_keeps_a_thin_stream_of_enemies() -> void:
 	var game = _boss_game()
 	game.spawner.trickle_cd = 0.0
@@ -2863,6 +2888,30 @@ func test_growth_passive_adds_score_without_thickening_the_horde() -> void:
 	game.free()
 
 
+func test_nothing_scores_after_the_run_is_decided() -> void:
+	var game = _boss_game()
+	_finish_entry(game)
+	game._finish(false)
+	var score: int = game.score
+	var kills: int = game.kills
+	game._on_enemy_died(Vector2.ZERO, 1, 100)
+	game.boss.pods[0].take_damage(Balance.BOSS_POD_HP, Vector2.ZERO)
+	check(game.score == score and game.kills == kills, "kills landing after the result leave the score on screen as recorded")
+	game.free()
+
+
+func test_low_hp_bar_keeps_pulsing_during_the_boss_fight() -> void:
+	var game = _boss_game()
+	game.player.hp = 10
+	game.boss_time = 1.0
+	game.hud_layer.refresh(game)
+	var before: float = game.hud_layer._status._time
+	game.boss_time = 1.5
+	game.hud_layer.refresh(game)
+	check(is_equal_approx(game.hud_layer._status._time - before, 0.5), "the HP bar's pulse runs on the boss clock too")
+	game.free()
+
+
 func test_prism_fades_on_a_kill_and_grows_a_new_beam_from_the_crystal() -> void:
 	var game = _new_game()
 	game._add_weapon("prism")
@@ -2889,6 +2938,29 @@ func test_prism_fades_on_a_kill_and_grows_a_new_beam_from_the_crystal() -> void:
 	for step in int(prism.FADE_TIME / DT) + 2:
 		prism._physics_process(DT)
 	check(prism.fades.is_empty(), "the left-behind beams fade out")
+	game.free()
+
+
+func test_prism_lets_go_of_a_target_something_else_finished() -> void:
+	var game = _new_game()
+	game._add_weapon("prism")
+	var prism = game.weapons["prism"]
+	var me: Vector2 = game.player.global_position
+	var first = _spawn(game, "tri", me + Vector2(200, 0))
+	var second = _spawn(game, "tri", me + Vector2(0, 200))
+	second.hp = 500
+	_prism_reach(prism)
+	check(prism.beams[0]["target"] == first, "the beam is on the tougher one")
+	# Another weapon kills it, and the engine frees it before the prism's next step.
+	first.take_damage(first.hp, Vector2.ZERO, 0.0)
+	first.free()
+	prism._physics_process(DT)
+	check(prism.fades.size() == 1, "the beam is left fading, as after the prism's own kill")
+	if prism.fades.size() == 1:
+		check((prism.fades[0]["to"] as Vector2).is_equal_approx(me + Vector2(200, 0)), "it fades on the spot where the target fell")
+	check(prism.beams[0]["target"] == second, "the beam picks the next target")
+	check((prism.beams[0]["tip"] as Vector2).distance_to(prism.crystals[0]) < prism.BEAM_EXTEND * DT + 1.0,
+		"the new beam grows from the crystal instead of sliding across from the fallen target")
 	game.free()
 
 

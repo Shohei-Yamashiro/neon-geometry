@@ -344,6 +344,9 @@ func _remaining() -> float:
 
 
 func _on_enemy_died(at: Vector2, value: int, points: int) -> void:
+	# The result is already recorded: a hit still landing on the deciding frame scores nothing more.
+	if phase == Phase.GAME_OVER:
+		return
 	kills += 1
 	var bonus := int(round(float(points) * (player.score_mult - 1.0)))
 	growth_score += bonus
@@ -409,6 +412,8 @@ func _spawn_boss() -> void:
 
 
 func _on_boss_pod_broken(at: Vector2) -> void:
+	if phase == Phase.GAME_OVER:
+		return
 	score += Balance.BOSS_PART_SCORE
 	boss_part_score += Balance.BOSS_PART_SCORE
 	camera.add_trauma(0.35)

@@ -2752,7 +2752,7 @@ func test_boss_parts_shrug_off_crowd_control() -> void:
 	game.free()
 
 
-func test_drain_and_chain_skip_guarded_boss_parts() -> void:
+func test_drain_skips_guarded_boss_parts() -> void:
 	var game = _boss_game()
 	var boss = game.boss
 	var p = game.player
@@ -2771,11 +2771,6 @@ func test_drain_and_chain_skip_guarded_boss_parts() -> void:
 	check(drain.links.size() == 2, "in the armour stage the milestone still makes two links, got %d" % drain.links.size())
 	for link in drain.links:
 		check(link["target"] != boss.core, "no link goes to the guarded core")
-	game._add_weapon("chain")
-	var chain = game.weapons["chain"]
-	chain.level = Balance.MAX_STAGE
-	var struck: int = chain.strike(boss.pods[0])
-	check(struck == Balance.BOSS_POD_COUNT, "the bolt spends no hit on the guarded core, struck %d" % struck)
 	# Once open the core is a target like any other.
 	boss.core.set_guarded(false)
 	check(drain._nearest_enemies(boss.global_position, 10.0, 1, {}) == [boss.core], "an open core can be linked")

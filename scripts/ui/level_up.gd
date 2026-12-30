@@ -15,7 +15,7 @@ var cursor: ButtonCursor
 func _ready() -> void:
 	for i in _buttons.size():
 		_buttons[i].pressed.connect(chosen.emit.bind(i))
-	cursor = ButtonCursor.new(_buttons)
+	cursor = ButtonCursor.new([[[_buttons[0]], [_buttons[1]], [_buttons[2]]]], _buttons[0])
 
 
 # choices are "weapon:<id>" / "passive:<id>"; level_of returns the owned stage of a choice.

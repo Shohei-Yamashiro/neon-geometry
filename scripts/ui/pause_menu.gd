@@ -14,12 +14,10 @@ func _ready() -> void:
 	$Root/Library.pressed.connect(library_requested.emit)
 	$Root/ToTitle.pressed.connect(title_requested.emit)
 	var settings = $Root/Settings
-	var buttons: Array[Button] = [$Root/Resume, $Root/Library, $Root/ToTitle,
-		settings.language_button, settings.bgm_button, settings.sfx_button]
-	cursor = ButtonCursor.new(buttons)
+	cursor = ButtonCursor.new([[[$Root/Resume], [$Root/Library], [$Root/ToTitle],
+		[settings.language_button, settings.bgm_button, settings.sfx_button]]], $Root/Resume)
 
 
 func open() -> void:
-	cursor.close()
 	cursor.open()
 	visible = true

@@ -24,8 +24,8 @@ msgstr "Quit"
 msgid "ライセンス"
 msgstr "Licenses"
 
-msgid "移動  WASD / 方向キー      攻撃  自動      ポーズ  Shift / Esc      Enter / Space でスタート"
-msgstr "Move  WASD / Arrow keys      Attack  Auto      Pause  Shift / Esc      Enter / Space to start"
+msgid "移動  WASD / 方向キー      攻撃  自動      ポーズ  Shift / Esc      Enter / Space で決定"
+msgstr "Move  WASD / Arrow keys      Attack  Auto      Pause  Shift / Esc      Enter / Space to confirm"
 
 msgid "順位"
 msgstr "Rank"

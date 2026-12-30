@@ -193,7 +193,13 @@ func _unhandled_input(event: InputEvent) -> void:
 				if key.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_BACKSPACE]:
 					_show_ranking(false)
 			elif key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-				_start_game()
+				# With no selection on show (touch screens before any other key) these start the run at once.
+				if title_layer.cursor.is_shown():
+					title_layer.cursor.confirm()
+				else:
+					_start_game()
+			else:
+				title_layer.cursor.handle_key(key)
 		Phase.PLAYING:
 			if Keys.hit(key, Keys.PAUSE):
 				_pause()

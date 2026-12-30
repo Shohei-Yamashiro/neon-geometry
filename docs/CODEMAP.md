@@ -46,7 +46,7 @@
 | `scripts/sound_settings.gd` | BGM・効果音のオン／オフ（バスのミュートと保存） |
 | `translations/en.po` | 英語の翻訳（日本語の文言が msgid） |
 | `scripts/ui/touch_controls.gd` | タッチの端末だけに出す層：指を置いた所の輪と指の位置、ポーズのボタン（HUD 右上）、タイトルと HUD の操作説明のタッチ向けの文言 |
-| `scripts/ui/` | UI 画面ごとのスクリプト（シーンと同名。`status_panel.gd` は HUD 左上、`ui_text.gd` は共通の文字列処理、`settings_buttons.gd` はタイトルとポーズの「言語・BGM・効果音」のボタン、`button_cursor.gd` はレベルアップとポーズのボタンをキーで選ぶ部品） |
+| `scripts/ui/` | UI 画面ごとのスクリプト（シーンと同名。`status_panel.gd` は HUD 左上、`ui_text.gd` は共通の文字列処理、`settings_buttons.gd` はタイトルとポーズの「言語・BGM・効果音」のボタン、`button_cursor.gd` はタイトル・レベルアップ・ポーズのボタンをキーで選ぶ部品） |
 | `assets/fonts/` | M PLUS 1・Noto Sans Symbols 2（OFL） |
 | `assets/audio/` | 生成した効果音と BGM（`tools/audio/generate_audio.gd` の出力） |
 | `docs/distribution/` | zip に入れる README.txt（日本語・英語）・LICENSE.txt（日本語） |

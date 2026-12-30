@@ -10,8 +10,11 @@ const Palette := preload("res://scripts/palette.gd")
 const Balance := preload("res://scripts/balance.gd")
 const ScoreStore := preload("res://scripts/score_store.gd")
 const UiText := preload("res://scripts/ui/ui_text.gd")
+const ButtonCursor := preload("res://scripts/ui/button_cursor.gd")
 
 const MEDAL_COLORS: Array[Color] = [Color(1.0, 0.85, 0.35), Color(0.85, 0.9, 0.98), Color(1.0, 0.65, 0.4)]
+
+var cursor: ButtonCursor
 
 @onready var _hi_score: Label = $Root/HiScore
 @onready var _ranking: Control = $Root/Ranking
@@ -28,6 +31,13 @@ func _ready() -> void:
 	$Root/Quit.visible = not OS.has_feature("web")
 	$Root/Ranking/Back.pressed.connect(ranking_requested.emit.bind(false))
 	$Root/Ranking/Heading.text = "HIGH SCORE  TOP %d" % ScoreStore.MAX_RECORDS
+	var settings = $Root/Settings
+	cursor = ButtonCursor.new([
+		[[$Root/LicensesButton]],
+		[[$Root/Start], [$Root/RankingButton], [$Root/LibraryButton], [$Root/Quit]],
+		[[settings.language_button], [settings.bgm_button], [settings.sfx_button]],
+	], $Root/Start)
+	cursor.open()
 
 
 func is_ranking_open() -> bool:

@@ -90,34 +90,30 @@ static func forget() -> void:
 	_last_item = ""
 
 
-# Up and down keep the column and reach Back below the last row; left and right read on into the next row.
-# Both wrap around. The confirm keys only do something on Back.
+# Up and down keep the column and reach Back below the last row; left and right stay in the row. Nothing
+# wraps around. The confirm keys only do something on Back.
 func handle_key(key: InputEventKey) -> void:
 	if _on_back:
 		if Keys.hit(key, Keys.CONFIRM):
 			close()
 		elif Keys.hit(key, Keys.UP):
 			_set_on_back(false)
-		elif Keys.hit(key, Keys.DOWN):
-			_show_tile(_tile_in_row(_selected_tile(), _rows.size() - _row_of(_selected_tile())))
 		return
-	var row := _row_of(_selected_tile())
-	if (Keys.hit(key, Keys.UP) and row == 0) or (Keys.hit(key, Keys.DOWN) and row == _rows.size() - 1):
-		_set_on_back(true)
-		return
-	var at := _tiles.find(_selected_tile())
-	var tile := _tiles[at]
-	if Keys.hit(key, Keys.LEFT):
-		tile = _tiles[posmod(at - 1, _tiles.size())]
-	elif Keys.hit(key, Keys.RIGHT):
-		tile = _tiles[posmod(at + 1, _tiles.size())]
-	elif Keys.hit(key, Keys.UP):
-		tile = _tile_in_row(tile, -1)
+	var tile := _selected_tile()
+	var r := _row_of(tile)
+	var row: Array = _rows[r]
+	var place := row.find(tile)
+	if Keys.hit(key, Keys.LEFT) and place > 0:
+		_show_tile(row[place - 1])
+	elif Keys.hit(key, Keys.RIGHT) and place < row.size() - 1:
+		_show_tile(row[place + 1])
+	elif Keys.hit(key, Keys.UP) and r > 0:
+		_show_tile(_rows[r - 1][mini(place, _rows[r - 1].size() - 1)])
 	elif Keys.hit(key, Keys.DOWN):
-		tile = _tile_in_row(tile, 1)
-	else:
-		return
-	_show_tile(tile)
+		if r == _rows.size() - 1:
+			_set_on_back(true)
+		else:
+			_show_tile(_rows[r + 1][mini(place, _rows[r + 1].size() - 1)])
 
 
 func _show_tile(tile: Button) -> void:
@@ -137,13 +133,6 @@ func _row_of(tile: Button) -> int:
 		if tile in _rows[r]:
 			return r
 	return 0
-
-
-# The tile in the same column, so many rows further down (or up).
-func _tile_in_row(tile: Button, rows: int) -> Button:
-	var from := _row_of(tile)
-	var row: Array = _rows[posmod(from + rows, _rows.size())]
-	return row[mini(_rows[from].find(tile), row.size() - 1)]
 
 
 # Only one of the tile and the Back button is lit: the tile on show turns dim while the keyboard is on Back.

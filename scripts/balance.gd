@@ -20,7 +20,7 @@ const BOSS_TIME_BONUS_PER_SEC := 50
 # Each armour pod broken off the boss.
 const BOSS_PART_SCORE := 500
 
-# --- Boss: fixed strength. Four armour pods guard the core; once they are gone the core transforms and fights alone ---
+# --- Boss: fixed strength. Five armour plates guard the core; once they are gone the core transforms and fights alone ---
 # Five plates (odd, like every enemy shape; owner 2026-12-13). Their total health is the same as the four had.
 const BOSS_POD_COUNT := 5
 const BOSS_POD_HP := 1760
@@ -29,14 +29,12 @@ const BOSS_POD_RADIUS := 32.0
 const BOSS_CORE_RADIUS := 60.0
 # Distance from the core's centre to each pod's, and how fast the ring of pods turns (rad/s).
 const BOSS_POD_ORBIT := 104.0
-const BOSS_POD_SPIN := 0.45
+const BOSS_POD_SPIN := 0.1575
 const BOSS_ENTER_TIME := 2.0
 const BOSS_TRANSFORM_TIME := 1.4
 const BOSS_SPEED := 60.0
-const BOSS_CORE_SPEED := 70.0
 # The boss hangs about this far from the player, drifting sideways; past BOSS_CATCH_UP it hurries back.
 const BOSS_KEEP_DISTANCE := 250.0
-const BOSS_CORE_KEEP_DISTANCE := 170.0
 const BOSS_DRIFT := 35.0
 const BOSS_CATCH_UP := 750.0
 const BOSS_CONTACT_DAMAGE := 30
@@ -54,12 +52,10 @@ const BOSS_RING_INTERVAL := 2.6
 const BOSS_RING_SHOTS := 22
 # Between rings the core also fires an aimed fan of five.
 const BOSS_CORE_FAN_INTERVAL := 1.6
-const BOSS_DASH_INTERVAL := 5.0
 const BOSS_DASH_WINDUP := 0.9
 const BOSS_DASH_SPEED := 760.0
 const BOSS_DASH_OVERSHOOT := 220.0
-# XP dropped by each pod and by the core.
-# Look trials (T-20261213-001): the armoured boss launches small enemies that swing round to the player's far side.
+# The armoured boss launches small enemies that swing round to the player's far side.
 const BOSS_SORTIE_INTERVAL := 6.0
 const BOSS_SORTIE_COUNT := 5
 const BOSS_SORTIE_TIME := 3.5
@@ -74,6 +70,7 @@ const BOSS_HEAVY_DRIFT := 16.0
 const BOSS_SWIFT_SPEED := 190.0
 const BOSS_SWIFT_ORBIT := 210.0
 const BOSS_SWIFT_DASH_INTERVAL := 3.2
+# XP dropped by each pod and by the core.
 const BOSS_POD_XP := 20
 const BOSS_CORE_XP := 60
 # Level-ups after everything is maxed: heal if hurt, otherwise this many points.

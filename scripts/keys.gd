@@ -5,8 +5,8 @@ extends RefCounted
 
 const PAUSE: Array[Key] = [KEY_SHIFT, KEY_ESCAPE, KEY_P]
 const CONFIRM: Array[Key] = [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]
-# Leaves the screens that only show something: ranking, library, licenses.
-const BACK: Array[Key] = [KEY_ESCAPE, KEY_BACKSPACE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_SHIFT, KEY_P]
+# Leaves the ranking, library and licenses at once, whatever is selected. Where Back is the only button, CONFIRM presses it too.
+const BACK: Array[Key] = [KEY_ESCAPE, KEY_BACKSPACE, KEY_SHIFT, KEY_P]
 const UP: Array[Key] = [KEY_UP, KEY_W]
 const DOWN: Array[Key] = [KEY_DOWN, KEY_S]
 const LEFT: Array[Key] = [KEY_LEFT, KEY_A]

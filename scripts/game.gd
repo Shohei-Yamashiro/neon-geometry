@@ -186,13 +186,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			library_layer.handle_key(key)
 		return
 	if licenses_layer.visible:
-		if Keys.hit(key, Keys.BACK):
+		if Keys.hit(key, Keys.BACK) or Keys.hit(key, Keys.CONFIRM):
 			licenses_layer.close()
 		return
 	match phase:
 		Phase.TITLE:
 			if title_layer.is_ranking_open():
-				if Keys.hit(key, Keys.BACK):
+				if Keys.hit(key, Keys.BACK) or Keys.hit(key, Keys.CONFIRM):
 					_show_ranking(false)
 			elif Keys.hit(key, Keys.CONFIRM) and not title_layer.cursor.is_shown():
 				# With no selection on show (touch screens before any other key) this starts the run at once.

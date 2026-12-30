@@ -6,7 +6,6 @@ signal closed
 const Balance := preload("res://scripts/balance.gd")
 const ItemIconScript := preload("res://scripts/item_icon.gd")
 const Keys := preload("res://scripts/keys.gd")
-const ButtonCursor := preload("res://scripts/ui/button_cursor.gd")
 
 const TILE_SIZE := Vector2(64, 72)
 const TILE_STEP := Vector2(72, 80)
@@ -40,7 +39,8 @@ var _group := ButtonGroup.new()
 var _tiles: Array[Button] = []
 # Rows of tiles from top to bottom, weapons then passives, for the keyboard.
 var _rows: Array = []
-var _back_cursor: ButtonCursor
+# The keyboard is on the Back button, below the tiles; the item on show stays as it was.
+var _on_back := false
 var selected := ""
 # Reopening the library shows the last item viewed, until the game is closed.
 static var _last_item := ""
@@ -48,7 +48,6 @@ static var _last_item := ""
 
 func _ready() -> void:
 	$Root/Back.pressed.connect(close)
-	_back_cursor = ButtonCursor.new([[[$Root/Back]]], $Root/Back)
 	_add_tiles(_weapon_tiles, Balance.WEAPON_ORDER, true)
 	_add_tiles(_passive_tiles, Balance.PASSIVE_ORDER, false)
 	_table.draw.connect(_draw_table_rules)
@@ -83,7 +82,6 @@ func _add_tiles(parent: Control, ids: Array, is_weapon: bool) -> void:
 
 func open() -> void:
 	visible = true
-	_back_cursor.open()
 	var id: String = _last_item if _last_item != "" else str(Balance.WEAPON_ORDER[0])
 	show_item(id, Balance.WEAPONS.has(id))
 
@@ -92,11 +90,22 @@ static func forget() -> void:
 	_last_item = ""
 
 
-# Up and down keep the column, left and right read on into the next row; both wrap around.
+# Up and down keep the column and reach Back below the last row; left and right read on into the next row.
+# Both wrap around. The confirm keys only do something on Back.
 func handle_key(key: InputEventKey) -> void:
-	var at := 0
-	while _tiles[at].get_meta("item") != selected:
-		at += 1
+	if _on_back:
+		if Keys.hit(key, Keys.CONFIRM):
+			close()
+		elif Keys.hit(key, Keys.UP):
+			_set_on_back(false)
+		elif Keys.hit(key, Keys.DOWN):
+			_show_tile(_tile_in_row(_selected_tile(), _rows.size() - _row_of(_selected_tile())))
+		return
+	var row := _row_of(_selected_tile())
+	if (Keys.hit(key, Keys.UP) and row == 0) or (Keys.hit(key, Keys.DOWN) and row == _rows.size() - 1):
+		_set_on_back(true)
+		return
+	var at := _tiles.find(_selected_tile())
 	var tile := _tiles[at]
 	if Keys.hit(key, Keys.LEFT):
 		tile = _tiles[posmod(at - 1, _tiles.size())]
@@ -108,17 +117,45 @@ func handle_key(key: InputEventKey) -> void:
 		tile = _tile_in_row(tile, 1)
 	else:
 		return
+	_show_tile(tile)
+
+
+func _show_tile(tile: Button) -> void:
 	var id: String = tile.get_meta("item")
 	show_item(id, Balance.WEAPONS.has(id))
 
 
-func _tile_in_row(tile: Button, direction: int) -> Button:
+func _selected_tile() -> Button:
+	for tile in _tiles:
+		if tile.get_meta("item") == selected:
+			return tile
+	return _tiles[0]
+
+
+func _row_of(tile: Button) -> int:
 	for r in _rows.size():
-		var place: int = _rows[r].find(tile)
-		if place != -1:
-			var row: Array = _rows[posmod(r + direction, _rows.size())]
-			return row[mini(place, row.size() - 1)]
-	return tile
+		if tile in _rows[r]:
+			return r
+	return 0
+
+
+# The tile in the same column, so many rows further down (or up).
+func _tile_in_row(tile: Button, rows: int) -> Button:
+	var from := _row_of(tile)
+	var row: Array = _rows[posmod(from + rows, _rows.size())]
+	return row[mini(_rows[from].find(tile), row.size() - 1)]
+
+
+# Only one of the tile and the Back button is lit: the tile on show turns dim while the keyboard is on Back.
+func _set_on_back(on: bool) -> void:
+	_on_back = on
+	var back: Button = $Root/Back
+	if on:
+		back.add_theme_stylebox_override("normal", back.get_theme_stylebox("hover"))
+	else:
+		back.remove_theme_stylebox_override("normal")
+	for tile in _tiles:
+		tile.add_theme_stylebox_override("pressed", tile_hover_style if on else tile_selected_style)
 
 
 func close() -> void:
@@ -131,6 +168,7 @@ func close() -> void:
 func show_item(id: String, is_weapon: bool) -> void:
 	selected = id
 	_last_item = id
+	_set_on_back(false)
 	for tile in _tiles:
 		tile.set_pressed_no_signal(tile.get_meta("item") == id)
 	var data: Dictionary = Balance.WEAPONS[id] if is_weapon else Balance.PASSIVES[id]

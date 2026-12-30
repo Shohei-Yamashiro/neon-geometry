@@ -2397,7 +2397,20 @@ func test_library_works_with_the_keyboard() -> void:
 	for i in 5:
 		_tap(game, KEY_RIGHT)
 	check(library.selected == Balance.PASSIVE_ORDER[5], "right reads on into the next row")
-	for code: Key in [KEY_SPACE, KEY_ENTER, KEY_ESCAPE, KEY_BACKSPACE, KEY_SHIFT, KEY_P]:
+	_tap(game, KEY_SPACE)
+	_tap(game, KEY_ENTER)
+	check(library.visible, "the confirm keys do not leave from an item")
+	for code: Key in [KEY_SPACE, KEY_ENTER]:
+		_tap(game, KEY_DOWN)
+		check(library._on_back and library.selected == Balance.PASSIVE_ORDER[5], "down from the last row reaches Back and keeps the item on show")
+		_tap(game, KEY_UP)
+		check(not library._on_back and library.selected == Balance.PASSIVE_ORDER[5], "up returns to the item")
+		_tap(game, KEY_DOWN)
+		_tap(game, code)
+		check(not library.visible, "key %d on Back leaves the library" % code)
+		game._open_library()
+		check(not library._on_back and library.selected == Balance.PASSIVE_ORDER[5], "the library reopens on the item last viewed, not on Back")
+	for code: Key in [KEY_ESCAPE, KEY_BACKSPACE, KEY_SHIFT, KEY_P]:
 		_tap(game, code)
 		check(not library.visible, "key %d leaves the library" % code)
 		game._open_library()

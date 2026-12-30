@@ -28,6 +28,7 @@ const LevelUpScene := preload("res://scenes/ui/level_up.tscn")
 const GameOverScene := preload("res://scenes/ui/game_over.tscn")
 const PauseScene := preload("res://scenes/ui/pause_menu.tscn")
 const TouchControls := preload("res://scripts/ui/touch_controls.gd")
+const Transition := preload("res://scripts/ui/transition.gd")
 const TitleScene := preload("res://scenes/ui/title_menu.tscn")
 const LibraryScene := preload("res://scenes/ui/library.tscn")
 const Library := preload("res://scripts/ui/library.gd")
@@ -112,6 +113,10 @@ var library_layer: Library
 var licenses_layer: LicensesScreen
 var touch_layer: CanvasLayer
 var title_deco: Node2D
+var transition: Transition
+# The field is on show and the run starts once the transition has opened.
+var _start_waiting := false
+var _focused := true
 
 
 func _ready() -> void:
@@ -130,7 +135,7 @@ func _ready() -> void:
 	player.visible = false
 	if skip_title:
 		skip_title = false
-		_start_game()
+		_show_field()
 	else:
 		audio.play_music("title")
 
@@ -195,7 +200,7 @@ func _merge_gems() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key == null or not key.pressed or key.echo:
+	if key == null or not key.pressed or key.echo or transition.is_running():
 		return
 	if library_layer.visible:
 		if Keys.hit(key, Keys.BACK):
@@ -214,7 +219,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					_show_ranking(false)
 			elif Keys.hit(key, Keys.CONFIRM) and not title_layer.cursor.is_shown():
 				# With no selection on show (touch screens before any other key) this starts the run at once.
-				_start_game()
+				_request_start()
 			else:
 				title_layer.cursor.handle_key(key)
 		Phase.PLAYING:
@@ -237,19 +242,49 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and phase == Phase.PLAYING:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focused = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_focused = false
+		if phase == Phase.PLAYING:
+			_pause()
+
+
+func _change_screen(swap: Callable) -> void:
+	if transition.is_running():
+		return
+	audio.play_across_reload("transition")
+	transition.run(swap)
+
+
+func _request_start() -> void:
+	_change_screen(_show_field)
+
+
+func _show_field() -> void:
+	_start_waiting = true
+	player.visible = true
+	hud_layer.visible = true
+	title_deco.visible = false
+	title_layer.visible = false
+
+
+func _on_transition_finished() -> void:
+	if not _start_waiting:
+		return
+	_start_game()
+	# The player may have switched away before there was a run to pause.
+	if not _focused:
 		_pause()
 
 
 func _start_game() -> void:
 	if phase != Phase.TITLE:
 		return
+	_show_field()
+	_start_waiting = false
 	phase = Phase.PLAYING
 	world.process_mode = Node.PROCESS_MODE_INHERIT
-	player.visible = true
-	hud_layer.visible = true
-	title_deco.visible = false
-	title_layer.visible = false
 	fx.ring(player.global_position, Palette.hdr(Palette.PLAYER, 1.6), 160.0, 0.6)
 	fx.burst(player.global_position, Palette.hdr(Palette.PLAYER, 1.4), 24, 520.0)
 	audio.play("start")
@@ -279,8 +314,7 @@ func _resume() -> void:
 func _back_to_title() -> void:
 	if phase != Phase.PAUSED and phase != Phase.GAME_OVER:
 		return
-	skip_title = false
-	get_tree().reload_current_scene()
+	_reload(false)
 
 
 func _quit() -> void:
@@ -684,8 +718,14 @@ func _apply_stats() -> void:
 func _restart() -> void:
 	if phase != Phase.GAME_OVER:
 		return
-	skip_title = true
-	get_tree().reload_current_scene()
+	_reload(true)
+
+
+func _reload(into_game: bool) -> void:
+	_change_screen(func() -> void:
+		skip_title = into_game
+		Transition.carry_over = true
+		get_tree().reload_current_scene())
 
 
 func _build_world() -> void:
@@ -778,7 +818,7 @@ func _build_ui() -> void:
 	pause_layer.title_requested.connect(_back_to_title)
 	add_child(pause_layer)
 	title_layer = TitleScene.instantiate()
-	title_layer.start_requested.connect(_start_game)
+	title_layer.start_requested.connect(_request_start)
 	title_layer.quit_requested.connect(_quit)
 	title_layer.ranking_requested.connect(_show_ranking)
 	title_layer.library_requested.connect(_open_library)
@@ -794,6 +834,9 @@ func _build_ui() -> void:
 	if TouchControls.wanted():
 		touch_layer = TouchControls.new()
 		add_child(touch_layer)
+	transition = Transition.new()
+	transition.finished.connect(_on_transition_finished)
+	add_child(transition)
 
 
 func _open_licenses() -> void:

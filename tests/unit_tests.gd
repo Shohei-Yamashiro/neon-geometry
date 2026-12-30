@@ -2377,6 +2377,8 @@ func test_title_works_with_the_keyboard() -> void:
 	_tap(game, KEY_UP)
 	_tap(game, KEY_UP)
 	_tap(game, KEY_ENTER)
+	_advance(game.transition)
+	_advance(game.transition)
 	check(game.phase == game.Phase.PLAYING, "Enter on Start starts the run")
 	game.free()
 	# Going back to the title rebuilds the scene.
@@ -3384,3 +3386,61 @@ func test_tesseract_does_not_shove_boss_parts_off_the_boss() -> void:
 	cubes._hold(cubes.cubes[0])
 	check(enemy.global_position.distance_to(cubes.cubes[0]["pos"]) >= cubes.radius(), "ordinary enemies are still pushed out")
 	game.free()
+
+
+# --- Screen transition ---
+
+# Runs the transition to its next step: the swap, or the end.
+func _advance(transition) -> void:
+	for i in 30:
+		var was: bool = transition._covering
+		transition._process(DT)
+		if transition._covering != was or not transition.is_running():
+			return
+
+
+func test_transition_swaps_once_and_blocks_keys() -> void:
+	ScoreStore.persist = false
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	var transition = game.transition
+	check(not transition.is_running(), "a plain launch opens without a transition")
+	_tap(game, KEY_SPACE)
+	_tap(game, KEY_SPACE)
+	_tap(game, KEY_DOWN)
+	game.title_layer.start_requested.emit()
+	check(transition.is_running() and game.phase == game.Phase.TITLE, "the title stays until the screen is covered")
+	check(game.title_layer.cursor.selected == game.title_layer.get_node("Root/Start"), "keys do not move the selection behind the cover")
+	check(transition._canvas.mouse_filter == Control.MOUSE_FILTER_STOP, "the cover also stops clicks and taps")
+	_advance(transition)
+	check(game.phase == game.Phase.TITLE and game.hud_layer.visible and not game.title_layer.visible, "the field is shown under the cover, not yet running")
+	_tap(game, KEY_ESCAPE)
+	_tap(game, KEY_SPACE)
+	_advance(transition)
+	check(not transition.is_running() and game.phase == game.Phase.PLAYING, "the run starts when the transition ends")
+	_tap(game, KEY_ESCAPE)
+	check(game.phase == game.Phase.PAUSED, "keys work again afterwards")
+	game.free()
+
+
+func test_switching_away_during_the_transition_pauses_the_new_run() -> void:
+	ScoreStore.persist = false
+	var game = load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	game._request_start()
+	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_advance(game.transition)
+	_advance(game.transition)
+	check(game.phase == game.Phase.PAUSED, "the run waits for the player to come back")
+	game.free()
+
+
+func test_transition_carries_over_a_reload() -> void:
+	var script = load("res://scripts/ui/transition.gd")
+	script.carry_over = true
+	var layer = script.new()
+	root.add_child(layer)
+	check(layer.is_running() and not layer._covering and not script.carry_over, "a rebuilt scene opens covered, once")
+	layer._process(10.0)
+	check(layer.is_running(), "a slow frame does not skip the reveal")
+	layer.free()

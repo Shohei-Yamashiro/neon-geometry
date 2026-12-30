@@ -1,14 +1,15 @@
 extends SceneTree
 
-# Look trials of the boss side by side (T-20261213-001): the armoured boss launching enemies, one pod broken,
+# The boss close up: the armoured boss launching enemies, one pod broken,
 # the change of form, and the bare core darting about. Only the boss and the enemies it launches are kept on
 # screen so the shapes read; the player has no weapon, cannot die and stands still, and the pods are broken by script.
-# Usage: godot --path <project> --fixed-fps 60 -s res://tests/visual/boss_looks.gd -- <AB|A|B|C> <out_dir> [mark]
+# Usage: godot --path <project> --fixed-fps 60 -s res://tests/visual/boss_looks.gd -- <out_dir> [mark]
 # With `mark` the boss starts off screen and one full-screen shot shows the edge mark pointing at it.
 
 var game
 var frame := 0
 var out_dir := "user://boss_looks"
+var mark := false
 var _shots := {}
 var _placed := false
 
@@ -16,9 +17,9 @@ var _placed := false
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	seed(3)
-	load("res://scripts/boss.gd").look = args[0] if args.size() > 0 else "AB"
-	if args.size() > 1:
-		out_dir = args[1]
+	if args.size() > 0:
+		out_dir = args[0]
+	mark = args.has("mark")
 	load("res://scripts/score_store.gd").persist = false
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
@@ -47,11 +48,11 @@ func _process(_delta: float) -> bool:
 	if boss != null and is_instance_valid(boss):
 		if not _placed:
 			boss.global_position = game.player.global_position + Vector2(290, 30)
-			if OS.get_cmdline_user_args().size() > 2 and OS.get_cmdline_user_args()[2] == "mark":
+			if mark:
 				# Off screen to the lower right, to see the edge mark.
 				boss.global_position = game.player.global_position + Vector2(1300, 500)
 			_placed = true
-		if OS.get_cmdline_user_args().size() > 2 and OS.get_cmdline_user_args()[2] == "mark":
+		if mark:
 			if t >= 0.5:
 				var image: Image = root.get_viewport().get_texture().get_image()
 				image.save_png(out_dir.path_join("5_mark.png"))

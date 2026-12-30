@@ -4,9 +4,10 @@ extends RefCounted
 ## also moves on key repeat: a movement key still held when a menu opens would run the selection away.
 ##
 ## The buttons are laid out as columns (left to right) of rows (top to bottom) of side-by-side buttons.
-## Up and down go from row to row, always entering a row at its first button, and past the end of a column
-## into the next one. Left and right move along a row, and at its end to the neighbouring column: the
-## opening column is entered where it was left, the others at their top.
+## Up and down go from row to row, and past the end of a column into the next one. Left and right move along
+## a row, and at its end to the neighbouring column. A row or column is entered where it was last left; only
+## a column walked through to its bottom starts from the top again, so going down never skips a button.
+## A menu given a memory name keeps those places until the game is closed, even when its scene is rebuilt.
 
 const Keys := preload("res://scripts/keys.gd")
 const TouchControls := preload("res://scripts/ui/touch_controls.gd")
@@ -17,14 +18,16 @@ var _first: Button
 var _buttons: Array[Button] = []
 # Button -> [resting style, lit style].
 var _styles := {}
-# The opening column and the row last selected in it.
-var _home := 0
-var _home_row := 0
+var _memory := ""
+# Per column: "row" last selected, "places" last selected in each row, "done" when it was left downwards.
+var _marks: Array = []
+static var _remembered := {}
 # Touch screens show no selection until a key is pressed.
 var _shown := false
 
 
-func _init(columns: Array, first: Button) -> void:
+func _init(columns: Array, first: Button, memory := "") -> void:
+	_memory = memory
 	_columns = columns
 	_first = first
 	for column: Array in columns:
@@ -40,9 +43,16 @@ func open() -> void:
 	for button in _buttons:
 		_styles[button] = [button.get_theme_stylebox("normal"), button.get_theme_stylebox("hover")]
 	selected = _first
-	var at := _position()
-	_home = at[0]
-	_home_row = at[1]
+	_marks = _remembered.get(_memory, [])
+	if _memory == "" or _marks.is_empty():
+		_marks = []
+		for column: Array in _columns:
+			var places: Array[int] = []
+			places.resize(column.size())
+			_marks.append({"row": 0, "places": places, "done": false})
+		if _memory != "":
+			_remembered[_memory] = _marks
+	_mark()
 	_shown = not TouchControls.wanted()
 	_restyle()
 
@@ -91,6 +101,16 @@ func _position() -> Array[int]:
 	return [0, 0, 0]
 
 
+static func forget() -> void:
+	_remembered.clear()
+
+
+func _mark() -> void:
+	var at := _position()
+	_marks[at[0]]["row"] = at[1]
+	_marks[at[0]]["places"][at[1]] = at[2]
+
+
 # Wraps around, and skips rows whose first button is not offered.
 func _step_row(direction: int) -> void:
 	var at := _position()
@@ -99,10 +119,14 @@ func _step_row(direction: int) -> void:
 	for i in _buttons.size():
 		r += direction
 		if r < 0 or r >= _columns[c].size():
+			_marks[c]["done"] = direction > 0
 			c = posmod(c + direction, _columns.size())
-			r = 0 if direction > 0 else _columns[c].size() - 1
+			if direction < 0:
+				r = _columns[c].size() - 1
+			else:
+				r = 0 if _marks[c]["done"] else int(_marks[c]["row"])
 		if _columns[c][r][0].visible:
-			_select(_columns[c][r][0])
+			_select(_columns[c][r][_marks[c]["places"][r]])
 			return
 
 
@@ -114,14 +138,14 @@ func _step_side(direction: int) -> void:
 	if place >= 0 and place < row.size():
 		_select(row[place])
 	elif column >= 0 and column < _columns.size():
-		_select(_columns[column][_home_row if column == _home else 0][0])
+		_marks[at[0]]["done"] = false
+		var target := int(_marks[column]["row"])
+		_select(_columns[column][target][_marks[column]["places"][target]])
 
 
 func _select(button: Button) -> void:
 	selected = button
-	var at := _position()
-	if at[0] == _home:
-		_home_row = at[1]
+	_mark()
 	_shown = true
 	_restyle()
 

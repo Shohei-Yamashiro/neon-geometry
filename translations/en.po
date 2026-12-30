@@ -42,8 +42,8 @@ msgstr "Date"
 msgid "まだ記録がありません"
 msgstr "No records yet"
 
-msgid "戻る（Esc）"
-msgstr "Back (Esc)"
+msgid "戻る"
+msgstr "Back"
 
 # HUD, pause and level-up
 msgid "残り時間"
@@ -61,8 +61,8 @@ msgstr "Paused"
 msgid "Shift / Esc / P で再開"
 msgstr "Shift / Esc / P to resume"
 
-msgid "上下キー / W S で選択    Space で決定"
-msgstr "Up / Down or W / S to select    Space to confirm"
+msgid "上下キー / W S で選択    Enter / Space で決定"
+msgstr "Up / Down or W / S to select    Enter / Space to confirm"
 
 msgid "再開"
 msgstr "Resume"
@@ -92,8 +92,8 @@ msgstr "BOSS DEFEATED!"
 msgid "ゲームオーバー"
 msgstr "Game Over"
 
-msgid "もう一度（Enter）"
-msgstr "Retry (Enter)"
+msgid "もう一度"
+msgstr "Retry"
 
 msgid "ランクイン  %d位      BEST  %d"
 msgstr "Ranked #%d      BEST  %d"

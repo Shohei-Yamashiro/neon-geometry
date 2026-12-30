@@ -180,24 +180,23 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	if library_layer.visible:
-		if Keys.hit(key, Keys.PAUSE) or key.keycode == KEY_BACKSPACE:
+		if Keys.hit(key, Keys.BACK):
 			library_layer.close()
+		else:
+			library_layer.handle_key(key)
 		return
 	if licenses_layer.visible:
-		if key.keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
+		if Keys.hit(key, Keys.BACK):
 			licenses_layer.close()
 		return
 	match phase:
 		Phase.TITLE:
 			if title_layer.is_ranking_open():
-				if key.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_BACKSPACE]:
+				if Keys.hit(key, Keys.BACK):
 					_show_ranking(false)
-			elif key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-				# With no selection on show (touch screens before any other key) these start the run at once.
-				if title_layer.cursor.is_shown():
-					title_layer.cursor.confirm()
-				else:
-					_start_game()
+			elif Keys.hit(key, Keys.CONFIRM) and not title_layer.cursor.is_shown():
+				# With no selection on show (touch screens before any other key) this starts the run at once.
+				_start_game()
 			else:
 				title_layer.cursor.handle_key(key)
 		Phase.PLAYING:
@@ -211,8 +210,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			else:
 				pause_layer.cursor.handle_key(key)
 		Phase.GAME_OVER:
-			if game_over_layer.visible and key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_R]:
+			if not game_over_layer.visible:
+				return
+			if key.keycode == KEY_R or (Keys.hit(key, Keys.CONFIRM) and not game_over_layer.cursor.is_shown()):
 				_restart()
+			else:
+				game_over_layer.cursor.handle_key(key)
 
 
 func _notification(what: int) -> void:

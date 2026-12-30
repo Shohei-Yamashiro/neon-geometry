@@ -15,7 +15,7 @@ func _ready() -> void:
 	$Root/ToTitle.pressed.connect(title_requested.emit)
 	var settings = $Root/Settings
 	cursor = ButtonCursor.new([[[$Root/Resume], [$Root/Library], [$Root/ToTitle],
-		[settings.language_button, settings.bgm_button, settings.sfx_button]]], $Root/Resume)
+		[settings.language_button, settings.bgm_button, settings.sfx_button]]], $Root/Resume, "pause")
 
 
 func open() -> void:

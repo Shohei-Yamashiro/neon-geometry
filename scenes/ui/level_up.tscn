@@ -63,7 +63,7 @@ offset_right = 990.0
 offset_bottom = 596.0
 theme_override_colors/font_color = Color(0.75, 0.88, 0.95, 1)
 theme_override_font_sizes/font_size = 17
-text = "上下キー / W S で選択    Space で決定"
+text = "上下キー / W S で選択    Enter / Space で決定"
 horizontal_alignment = 1
 
 [node name="Choice0" type="Button" parent="Root"]

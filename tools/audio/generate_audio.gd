@@ -132,15 +132,11 @@ func sfx_swoosh() -> PackedFloat32Array:
 	return s.echo(_tail(out, 0.15), 0.07, 0.25, 0.3)
 
 
-# A faint, airy shimmer with a high pad, under the deployed wings. Two seconds, looping seamlessly:
-# every partial is a multiple of 0.5 Hz, and the noise crossfades over the loop point.
+# A high pad under the deployed wings. Two seconds, looping seamlessly: every partial is a multiple of
+# 0.5 Hz. No noise: hiss and particles were both tried and turned down (owner, 2026-12-30).
 func loop_wings_hum() -> PackedFloat32Array:
 	var length := 2.0
-	var fade := 0.5
 	var bed := Synth.Track.new(s.samples(length))
-	var air := s.noise(length + fade, {"attack": fade, "release": fade})
-	# Kept well below the chord: at 0.5 the hiss was too strong (owner, 2026-12-30).
-	bed.add(s.highpass(s.lowpass(air, 9000.0), 3500.0), 0, 0.25)
 	for pair in [[659.5, 660.5], [988.0, 989.0], [1318.5, 1320.0], [1975.5, 1977.0]]:
 		for f: float in pair:
 			bed.add(s.tone(W.SINE, length, f, -1.0, {"attack": 0.0001, "release": 0.0001}), 0, 0.12)

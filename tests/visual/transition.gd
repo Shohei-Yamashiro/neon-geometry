@@ -1,19 +1,13 @@
 extends SceneTree
 
-# Plays the same key presses through every screen change (title, start, defeat, result, retry), for looking
+# Plays the same key presses through title, start, defeat, result and retry, for looking
 # at the transitions. Record it: --write-movie <dir>/f.png --fixed-fps 60 -s res://tests/visual/transition.gd
-# -- <look 0..2>
-const TransitionScript := preload("res://scripts/ui/transition.gd")
-
 var _frame := 0
 
 
 func _initialize() -> void:
 	seed(3)
 	load("res://scripts/score_store.gd").persist = false
-	var args := OS.get_cmdline_user_args()
-	if not args.is_empty():
-		TransitionScript.look = int(args[0]) as TransitionScript.Look
 	change_scene_to_file("res://scenes/main.tscn")
 
 

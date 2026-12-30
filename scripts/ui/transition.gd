@@ -1,11 +1,10 @@
 extends CanvasLayer
-## Screen transition: covers the view, swaps the screen underneath, then uncovers it. Keys and clicks are
-## held off from start to end, so mashing a button never confirms something on the next screen.
+## Screen transition: a hexagon grows over the view, the screen is swapped underneath, then the cover opens
+## as a growing hexagonal hole. Keys and clicks are held off from start to end, so mashing a button never
+## confirms something on the next screen.
 ## A swap that reloads the scene sets carry_over, and the rebuilt scene opens covered and uncovers itself.
 
 const Palette := preload("res://scripts/palette.gd")
-
-enum Look { FADE, SHAPE, LINE }
 
 const COVER_TIME := 0.22
 const REVEAL_TIME := 0.26
@@ -16,7 +15,6 @@ const SIDES := 6
 const HALO_WIDTH := 30.0
 const HALO_STEPS := 12
 
-static var look := Look.SHAPE
 static var carry_over := false
 
 var _canvas: Control
@@ -69,51 +67,30 @@ func _process(delta: float) -> void:
 	_canvas.queue_redraw()
 
 
+# Covering fills the shape; uncovering leaves it as a growing hole.
 func _draw_cover() -> void:
 	var size := _canvas.size
+	var center := size * 0.5
 	var t := clampf(_t, 0.0, 1.0)
-	match look:
-		Look.FADE:
-			_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(FILL, t if _covering else 1.0 - t))
-		Look.SHAPE:
-			# Wide enough for the flat sides to clear the corners.
-			var full := size.length() * 0.5 / cos(PI / SIDES) + 30.0
-			var radius := full * (t * t if _covering else 1.0 - (1.0 - t) * (1.0 - t))
-			_draw_shape(size * 0.5, radius, full * 2.0)
-		Look.LINE:
-			var x := lerpf(-30.0, size.x + 30.0, smoothstep(0.0, 1.0, t))
-			var dark := Rect2(0, 0, x, size.y) if _covering else Rect2(x, 0, size.x - x, size.y)
-			if dark.size.x > 0.0:
-				_canvas.draw_rect(dark, FILL)
-			_glow_line(PackedVector2Array([Vector2(x, -30.0), Vector2(x, size.y + 30.0)]))
-
-
-# Covering fills the shape; uncovering leaves it as a growing hole.
-func _draw_shape(center: Vector2, radius: float, outer: float) -> void:
-	if radius < 1.0:
-		if not _covering:
-			_canvas.draw_rect(Rect2(Vector2.ZERO, _canvas.size), FILL)
-		return
-	var inner := PackedVector2Array()
-	var far := PackedVector2Array()
+	# Wide enough for the flat sides to clear the corners.
+	var full := size.length() * 0.5 / cos(PI / SIDES) + HALO_WIDTH
+	var radius := maxf(1.0, full * (t * t if _covering else 1.0 - (1.0 - t) * (1.0 - t)))
+	var shape := PackedVector2Array()
 	for i in SIDES:
-		var dir := Vector2.from_angle(TAU * float(i) / SIDES)
-		inner.append(center + dir * radius)
-		far.append(center + dir * outer)
+		shape.append(center + Vector2.from_angle(TAU * float(i) / SIDES) * radius)
 	if _covering:
-		_canvas.draw_colored_polygon(inner, FILL)
+		_canvas.draw_colored_polygon(shape, FILL)
 	else:
+		var out := full * 2.0 / radius
 		for i in SIDES:
-			var j := (i + 1) % SIDES
-			_canvas.draw_colored_polygon(PackedVector2Array([inner[i], far[i], far[j], inner[j]]), FILL)
-	inner.append(inner[0])
-	inner.append(inner[1])
-	_glow_line(inner)
-
-
-# UI layers get no bloom, so the halo is drawn.
-func _glow_line(points: PackedVector2Array) -> void:
+			var a := shape[i]
+			var b := shape[(i + 1) % SIDES]
+			_canvas.draw_colored_polygon(PackedVector2Array([a, center + (a - center) * out, center + (b - center) * out, b]), FILL)
+	# Two points past the start, so the last corner joins cleanly.
+	shape.append(shape[0])
+	shape.append(shape[1])
+	# UI layers get no bloom, so the halo is drawn.
 	for i in HALO_STEPS:
 		var fade := 1.0 - float(i) / HALO_STEPS
-		_canvas.draw_polyline(points, Color(Palette.PLAYER, 0.08 * fade * fade), HALO_WIDTH * float(i + 1) / HALO_STEPS, true)
-	_canvas.draw_polyline(points, Palette.hdr(Palette.PLAYER.lerp(Color.WHITE, 0.15), 1.1), 3.0, true)
+		_canvas.draw_polyline(shape, Color(Palette.PLAYER, 0.08 * fade * fade), HALO_WIDTH * float(i + 1) / HALO_STEPS, true)
+	_canvas.draw_polyline(shape, Palette.hdr(Palette.PLAYER.lerp(Color.WHITE, 0.15), 1.1), 3.0, true)

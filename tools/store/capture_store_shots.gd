@@ -34,15 +34,27 @@ const NEW_LOADOUT := {
 	"strike": 3,
 }
 const NEW_PASSIVES := {"shard": 3, "area": 2, "move": 3}
+# The boss is shot this long after it arrives (seconds), then this many frames after its armour is broken,
+# at the first frame that has it this close to the player (the player circles meanwhile).
+const BOSS_FRAME := Vector2(330.0, 190.0)
+const BOSS_ARMOR_AT := 7.0
+# Where the staged runs start: a typical bot run at this time (T-20261213-002). The score matters to the
+# picture, as it drives how many enemies come (Balance.spawn_density).
+const RUN_AT := 185.0
+const RUN_SCORE := 40000
+const RUN_KILLS := 1500
+const RUN_LEVEL := 27
+const BOSS_CORE_FRAMES := 240
 const Language := preload("res://scripts/language.gd")
 
-enum Step { TITLE, LIBRARY, START, BATTLE, SPECIAL, LEVEL_UP, NEW_WEAPONS, RESULT, DONE }
+enum Step { TITLE, LIBRARY, START, BATTLE, SPECIAL, LEVEL_UP, NEW_WEAPONS, BOSS_ARMOR, BOSS_CORE, RESULT, DONE }
 
 var _game
 var _out := ""
 var _lang := Language.JAPANESE
 var _step := Step.TITLE
 var _wait := 0
+var _held := {}
 
 
 func _initialize() -> void:
@@ -125,7 +137,26 @@ func _process(_delta: float) -> bool:
 				_shot("%s/06-new-weapons.png" % _lang)
 				_crop_square("06-new-weapons")
 				_crop_cover("06-new-weapons", "cover-new-weapons")
-				_game.elapsed = 179.0
+				_game.elapsed = _game.Balance.TIME_LIMIT - 1.0
+				_next(Step.BOSS_ARMOR)
+		Step.BOSS_ARMOR:
+			_keep_alive()
+			_circle()
+			if _game.boss != null and _game.boss_time >= BOSS_ARMOR_AT and _boss_in_frame():
+				_shot("%s/07-boss.png" % _lang)
+				_crop_square("07-boss")
+				_crop_cover("07-boss", "cover-boss")
+				for pod in _game.boss.live_pods():
+					pod.take_damage(pod.hp)
+				_next(Step.BOSS_CORE)
+		Step.BOSS_CORE:
+			_keep_alive()
+			_circle()
+			if _game.boss.stage == _game.boss.Stage.CORE and _wait >= BOSS_CORE_FRAMES and _boss_in_frame():
+				_shot("%s/08-boss-core.png" % _lang)
+				_crop_square("08-boss-core")
+				_crop_cover("08-boss-core", "cover-boss-core")
+				_game.boss.core.take_damage(_game.boss.core.hp)
 				_next(Step.RESULT)
 		Step.RESULT:
 			if _game.phase == _game.Phase.LEVEL_UP:
@@ -163,12 +194,12 @@ func _start_run(loadout: Dictionary, passives: Dictionary) -> void:
 	for id in passives:
 		_game.passives[id] = passives[id]
 	_game._apply_stats()
-	_game.elapsed = 140.0
-	var key := InputEventKey.new()
-	key.physical_keycode = KEY_D
-	key.keycode = KEY_D
-	key.pressed = true
-	Input.parse_input_event(key)
+	_game.elapsed = RUN_AT
+	_game.score = RUN_SCORE
+	_game.kill_score = RUN_SCORE
+	_game.kills = RUN_KILLS
+	_game.level = RUN_LEVEL
+	_press(KEY_D, true)
 
 
 # The player is kept alive and level-up picks are skipped so the run reaches each scene.
@@ -179,6 +210,31 @@ func _keep_alive() -> void:
 		_game._on_choice_pressed(0)
 	if _game.phase == _game.Phase.PAUSED:
 		_game._resume()
+
+
+func _boss_in_frame() -> bool:
+	var offset: Vector2 = (_game.boss.global_position - _game.player.global_position).abs()
+	return offset.x <= BOSS_FRAME.x and offset.y <= BOSS_FRAME.y
+
+
+# Steers in a slow circle, so the boss stays around the player.
+func _circle() -> void:
+	var held := Vector2.from_angle(_game.run_time() * 0.7)
+	_press(KEY_D, held.x > 0.35)
+	_press(KEY_A, held.x < -0.35)
+	_press(KEY_S, held.y > 0.35)
+	_press(KEY_W, held.y < -0.35)
+
+
+func _press(keycode: Key, down: bool) -> void:
+	if bool(_held.get(keycode, false)) == down:
+		return
+	_held[keycode] = down
+	var event := InputEventKey.new()
+	event.physical_keycode = keycode
+	event.keycode = keycode
+	event.pressed = down
+	Input.parse_input_event(event)
 
 
 func _image() -> Image:

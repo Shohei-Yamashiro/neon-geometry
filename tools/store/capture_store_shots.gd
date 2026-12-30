@@ -3,6 +3,8 @@ extends SceneTree
 # Store screenshots for the current build. Needs a visible window (not --headless):
 #   godot --path . --fixed-fps 60 -s res://tools/store/capture_store_shots.gd
 #   godot --path . --fixed-fps 60 -s res://tools/store/capture_store_shots.gd -- --lang=en --force
+# Add --rendering-method gl_compatibility: under Forward+ the HDR 2D viewport image comes back linear, so the
+# files would be saved too dark.
 # --lang=ja (default) or --lang=en picks the UI language for the run; nothing is saved to settings.
 # Output: dist/store-images/<version>/, the version being application/config/version in project.godot.
 #   <lang>/             the shots to put on the store pages, numbered in page order (1280x720)

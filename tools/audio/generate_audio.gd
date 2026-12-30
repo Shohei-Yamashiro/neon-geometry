@@ -227,6 +227,16 @@ func sfx_ui() -> PackedFloat32Array:
 	return s.tone(W.SQUARE, 0.045, 1320.0, 1100.0, {"duty": 0.25, "decay": 40.0})
 
 
+# Under the screen transition: a soft chord that swells while the hexagon closes (0.22s) and fades as it opens.
+func sfx_transition() -> PackedFloat32Array:
+	var out := s.silence(0.5)
+	for note in [57, 64, 69, 76]:
+		var f := Synth.midi_hz(note)
+		out = Synth.mixed(out, s.tone(W.SINE, 0.5, f, -1.0, {"attack": 0.2, "release": 0.28}), 0, 0.3)
+		out = Synth.mixed(out, s.tone(W.TRIANGLE, 0.5, f * 1.004, -1.0, {"attack": 0.2, "release": 0.28}), 0, 0.12)
+	return out
+
+
 func sfx_start() -> PackedFloat32Array:
 	var sweep := s.lowpass(s.tone(W.SAW, 0.5, 110.0, 880.0, {"attack": 0.05, "decay": 3.0}), 400.0, 6000.0)
 	return Synth.mixed(sweep, _chord([69, 76, 81], 0.6), s.samples(0.3))

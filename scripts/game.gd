@@ -112,6 +112,9 @@ var licenses_layer: LicensesScreen
 var touch_layer: CanvasLayer
 var title_deco: Node2D
 var transition: Transition
+# The field is on show and the run starts once the transition has opened.
+var _start_waiting := false
+var _focused := true
 
 
 func _ready() -> void:
@@ -130,7 +133,7 @@ func _ready() -> void:
 	player.visible = false
 	if skip_title:
 		skip_title = false
-		_start_game()
+		_show_field()
 	else:
 		audio.play_music("title")
 
@@ -221,23 +224,49 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and phase == Phase.PLAYING:
-		_pause()
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focused = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_focused = false
+		if phase == Phase.PLAYING:
+			_pause()
+
+
+func _change_screen(swap: Callable) -> void:
+	if transition.is_running():
+		return
+	audio.play_across_reload("transition")
+	transition.run(swap)
 
 
 func _request_start() -> void:
-	transition.run(_start_game)
+	_change_screen(_show_field)
+
+
+func _show_field() -> void:
+	_start_waiting = true
+	player.visible = true
+	hud_layer.visible = true
+	title_deco.visible = false
+	title_layer.visible = false
+
+
+func _on_transition_finished() -> void:
+	if not _start_waiting:
+		return
+	_start_game()
+	# The player may have switched away before there was a run to pause.
+	if not _focused:
+		_pause()
 
 
 func _start_game() -> void:
 	if phase != Phase.TITLE:
 		return
+	_show_field()
+	_start_waiting = false
 	phase = Phase.PLAYING
 	world.process_mode = Node.PROCESS_MODE_INHERIT
-	player.visible = true
-	hud_layer.visible = true
-	title_deco.visible = false
-	title_layer.visible = false
 	fx.ring(player.global_position, Palette.hdr(Palette.PLAYER, 1.6), 160.0, 0.6)
 	fx.burst(player.global_position, Palette.hdr(Palette.PLAYER, 1.4), 24, 520.0)
 	audio.play("start")
@@ -673,7 +702,7 @@ func _restart() -> void:
 
 
 func _reload(into_game: bool) -> void:
-	transition.run(func() -> void:
+	_change_screen(func() -> void:
 		skip_title = into_game
 		Transition.carry_over = true
 		get_tree().reload_current_scene())
@@ -786,6 +815,7 @@ func _build_ui() -> void:
 		touch_layer = TouchControls.new()
 		add_child(touch_layer)
 	transition = Transition.new()
+	transition.finished.connect(_on_transition_finished)
 	add_child(transition)
 
 

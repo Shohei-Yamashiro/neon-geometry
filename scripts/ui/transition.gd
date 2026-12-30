@@ -4,6 +4,8 @@ extends CanvasLayer
 ## confirms something on the next screen.
 ## A swap that reloads the scene sets carry_over, and the rebuilt scene opens covered and uncovers itself.
 
+signal finished
+
 const Palette := preload("res://scripts/palette.gd")
 
 const COVER_TIME := 0.22
@@ -64,6 +66,7 @@ func _process(delta: float) -> void:
 			_swap.call()
 		else:
 			visible = false
+			finished.emit()
 	_canvas.queue_redraw()
 
 

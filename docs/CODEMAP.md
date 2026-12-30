@@ -3,7 +3,7 @@
 作業の前にこのファイルを読み、触る場所の当たりを付けてから、必要なファイルだけ開いてください。
 構成を変えたら（ファイルの追加・削除・役割の変更、画面・武器・敵の追加）、同じ PR でこのファイルも更新してください。
 
-最終更新：2026-12-30（T-20261228-006）
+最終更新：2026-12-30（T-20261230-013）
 
 ## 1. 全体像
 - Godot 4.7.2、GDScript のみ。サバイバー系アクション（攻撃は自動、移動だけ操作）。4分生き残るとボスが現れ、倒すとクリア
@@ -28,6 +28,7 @@
 | `scripts/shapes.gd` | 形の変わらない図形（敵・自機・ジェム・HUD 以外の輪郭や塗り）を一度だけメッシュにして使い回す部品。`draw_polyline`・`draw_colored_polygon`・`draw_circle`・`draw_arc` は描き直すたびに GPU へ頂点を送り直して重いので、毎フレーム描き直すものはこれを通す（色は `draw_mesh` の modulate、位置と回転は transform。ずらして描くときは `Shapes.reach` で描く範囲を伝える。線の太さを保ったまま大きさが変わる形には使えない） |
 | `scripts/spawner.gd` | 敵の出現（画面端の群れ・包囲リング）と、離れすぎた敵の呼び戻し（ボスの部位は呼び戻さない）。ボス戦中は群れだけを薄く出し、数に上限（`BOSS_ENEMY_CAP`） |
 | `scripts/player.gd` | 自機（移動・HP・再生）。移動はキー優先、押していないときはタッチの `touch_dir` |
+| `scripts/keys.gd` | ポーズとメニューのキーの割り当て（1か所。変えるときは画面の文言と `translations/en.po`・README も直す） |
 | `scripts/touch_steer.gd` | タッチの移動の決まり（ノードなし）：指を置いた所を中心に、滑らせた方へ進む（見えないスティック。画面のどこでも、どちらの手でも。T-20261209-003） |
 | `scripts/enemy.gd`・`enemy_shot.gd` | 敵（追跡・突進・砲台）と敵弾（周回シールドで反射） |
 | `scripts/gem.gd`・`heal_pickup.gd` | 経験値（段階表示と合体）・回復アイテム |
@@ -45,7 +46,7 @@
 | `scripts/sound_settings.gd` | BGM・効果音のオン／オフ（バスのミュートと保存） |
 | `translations/en.po` | 英語の翻訳（日本語の文言が msgid） |
 | `scripts/ui/touch_controls.gd` | タッチの端末だけに出す層：指を置いた所の輪と指の位置、ポーズのボタン（HUD 右上）、タイトルと HUD の操作説明のタッチ向けの文言 |
-| `scripts/ui/` | UI 画面ごとのスクリプト（シーンと同名。`status_panel.gd` は HUD 左上、`ui_text.gd` は共通の文字列処理、`settings_buttons.gd` はタイトルとポーズの「言語・BGM・効果音」のボタン） |
+| `scripts/ui/` | UI 画面ごとのスクリプト（シーンと同名。`status_panel.gd` は HUD 左上、`ui_text.gd` は共通の文字列処理、`settings_buttons.gd` はタイトルとポーズの「言語・BGM・効果音」のボタン、`button_cursor.gd` はタイトル・レベルアップ・ポーズ・リザルトのボタンをキーで選ぶ部品（最後の場所の記憶も）） |
 | `assets/fonts/` | M PLUS 1・Noto Sans Symbols 2（OFL） |
 | `assets/audio/` | 生成した効果音と BGM（`tools/audio/generate_audio.gd` の出力） |
 | `docs/distribution/` | zip に入れる README.txt（日本語・英語）・LICENSE.txt（日本語） |

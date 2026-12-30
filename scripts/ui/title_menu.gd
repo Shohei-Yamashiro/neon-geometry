@@ -10,8 +10,13 @@ const Palette := preload("res://scripts/palette.gd")
 const Balance := preload("res://scripts/balance.gd")
 const ScoreStore := preload("res://scripts/score_store.gd")
 const UiText := preload("res://scripts/ui/ui_text.gd")
+const ButtonCursor := preload("res://scripts/ui/button_cursor.gd")
 
 const MEDAL_COLORS: Array[Color] = [Color(1.0, 0.85, 0.35), Color(0.85, 0.9, 0.98), Color(1.0, 0.65, 0.4)]
+
+var cursor: ButtonCursor
+# Lights the ranking's only button, which the confirm keys press.
+var _back_cursor: ButtonCursor
 
 @onready var _hi_score: Label = $Root/HiScore
 @onready var _ranking: Control = $Root/Ranking
@@ -28,6 +33,14 @@ func _ready() -> void:
 	$Root/Quit.visible = not OS.has_feature("web")
 	$Root/Ranking/Back.pressed.connect(ranking_requested.emit.bind(false))
 	$Root/Ranking/Heading.text = "HIGH SCORE  TOP %d" % ScoreStore.MAX_RECORDS
+	var settings = $Root/Settings
+	cursor = ButtonCursor.new([
+		[[$Root/LicensesButton]],
+		[[$Root/Start], [$Root/RankingButton], [$Root/LibraryButton], [$Root/Quit]],
+		[[settings.language_button], [settings.bgm_button], [settings.sfx_button]],
+	], $Root/Start, "title")
+	cursor.open()
+	_back_cursor = ButtonCursor.new([[[$Root/Ranking/Back]]], $Root/Ranking/Back)
 
 
 func is_ranking_open() -> bool:
@@ -43,6 +56,7 @@ func show_ranking(open: bool, records: Array) -> void:
 	_ranking.visible = open
 	if not open:
 		return
+	_back_cursor.open()
 	for child in _rows.get_children():
 		child.queue_free()
 	if records.is_empty():

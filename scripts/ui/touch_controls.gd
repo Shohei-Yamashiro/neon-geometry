@@ -43,8 +43,10 @@ func _show_touch_hints() -> void:
 	_touch_hints = true
 	_game.title_layer.get_node("Root/Controls").text = TITLE_HINT
 	_game.hud_layer.get_node("Root/Hint").text = PLAY_HINT
-	# The pause screen's "Esc / P to resume" line has no touch counterpart: the Resume button says it.
+	# The key lines on the pause and level-up screens have no touch counterpart: the buttons say it.
 	_game.pause_layer.get_node("Root/Hint").visible = false
+	_game.pause_layer.get_node("Root/KeyHint").visible = false
+	_game.upgrade_layer.get_node("Root/KeyHint").visible = false
 
 
 func _playing() -> bool:

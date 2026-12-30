@@ -1,6 +1,7 @@
 extends Node2D
 
 const Language := preload("res://scripts/language.gd")
+const Keys := preload("res://scripts/keys.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const GemScript := preload("res://scripts/gem.gd")
 const HealScript := preload("res://scripts/heal_pickup.gd")
@@ -179,29 +180,42 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	if library_layer.visible:
-		if key.keycode in [KEY_ESCAPE, KEY_BACKSPACE, KEY_P]:
+		if Keys.hit(key, Keys.BACK):
 			library_layer.close()
+		else:
+			library_layer.handle_key(key)
 		return
 	if licenses_layer.visible:
-		if key.keycode in [KEY_ESCAPE, KEY_BACKSPACE]:
+		if Keys.hit(key, Keys.BACK) or Keys.hit(key, Keys.CONFIRM):
 			licenses_layer.close()
 		return
 	match phase:
 		Phase.TITLE:
 			if title_layer.is_ranking_open():
-				if key.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_BACKSPACE]:
+				if Keys.hit(key, Keys.BACK) or Keys.hit(key, Keys.CONFIRM):
 					_show_ranking(false)
-			elif key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			elif Keys.hit(key, Keys.CONFIRM) and not title_layer.cursor.is_shown():
+				# With no selection on show (touch screens before any other key) this starts the run at once.
 				_start_game()
+			else:
+				title_layer.cursor.handle_key(key)
 		Phase.PLAYING:
-			if key.keycode in [KEY_ESCAPE, KEY_P]:
+			if Keys.hit(key, Keys.PAUSE):
 				_pause()
+		Phase.LEVEL_UP:
+			upgrade_layer.cursor.handle_key(key)
 		Phase.PAUSED:
-			if key.keycode in [KEY_ESCAPE, KEY_P]:
+			if Keys.hit(key, Keys.PAUSE):
 				_resume()
+			else:
+				pause_layer.cursor.handle_key(key)
 		Phase.GAME_OVER:
-			if game_over_layer.visible and key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_R]:
+			if not game_over_layer.visible:
+				return
+			if key.keycode == KEY_R or (Keys.hit(key, Keys.CONFIRM) and not game_over_layer.cursor.is_shown()):
 				_restart()
+			else:
+				game_over_layer.cursor.handle_key(key)
 
 
 func _notification(what: int) -> void:
@@ -229,7 +243,7 @@ func _pause() -> void:
 		return
 	phase = Phase.PAUSED
 	world.process_mode = Node.PROCESS_MODE_DISABLED
-	pause_layer.visible = true
+	pause_layer.open()
 	audio.play("ui")
 	audio.dim_music(true)
 

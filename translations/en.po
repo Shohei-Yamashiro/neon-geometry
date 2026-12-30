@@ -24,8 +24,8 @@ msgstr "Quit"
 msgid "ライセンス"
 msgstr "Licenses"
 
-msgid "移動  WASD / 方向キー      攻撃  自動      ポーズ  Esc      Enter / Space でスタート"
-msgstr "Move  WASD / Arrow keys      Attack  Auto      Pause  Esc      Enter / Space to start"
+msgid "移動  WASD / 方向キー      攻撃  自動      ポーズ  Shift / Esc      Enter / Space で決定"
+msgstr "Move  WASD / Arrow keys      Attack  Auto      Pause  Shift / Esc      Enter / Space to confirm"
 
 msgid "順位"
 msgstr "Rank"
@@ -42,8 +42,8 @@ msgstr "Date"
 msgid "まだ記録がありません"
 msgstr "No records yet"
 
-msgid "戻る（Esc）"
-msgstr "Back (Esc)"
+msgid "戻る"
+msgstr "Back"
 
 # HUD, pause and level-up
 msgid "残り時間"
@@ -52,14 +52,17 @@ msgstr "Time Left"
 msgid "撃破数"
 msgstr "Kills"
 
-msgid "WASD / 方向キーで移動    武器は自動で攻撃    Esc でポーズ"
-msgstr "Move with WASD / Arrow keys    Weapons fire on their own    Esc to pause"
+msgid "WASD / 方向キーで移動    武器は自動で攻撃    Shift / Esc でポーズ"
+msgstr "Move with WASD / Arrow keys    Weapons fire on their own    Shift / Esc to pause"
 
 msgid "ポーズ"
 msgstr "Paused"
 
-msgid "Esc / P で再開"
-msgstr "Esc / P to resume"
+msgid "Shift / Esc / P で再開"
+msgstr "Shift / Esc / P to resume"
+
+msgid "上下キー / W S で選択    Enter / Space で決定"
+msgstr "Up / Down or W / S to select    Enter / Space to confirm"
 
 msgid "再開"
 msgstr "Resume"
@@ -89,8 +92,8 @@ msgstr "BOSS DEFEATED!"
 msgid "ゲームオーバー"
 msgstr "Game Over"
 
-msgid "もう一度（Enter）"
-msgstr "Retry (Enter)"
+msgid "もう一度"
+msgstr "Retry"
 
 msgid "ランクイン  %d位      BEST  %d"
 msgstr "Ranked #%d      BEST  %d"

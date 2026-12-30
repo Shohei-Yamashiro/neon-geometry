@@ -79,7 +79,7 @@ offset_top = 440.0
 offset_right = 870.0
 offset_bottom = 498.0
 focus_mode = 0
-text = "もう一度（Enter）"
+text = "もう一度"
 
 [node name="ToTitle" type="Button" parent="Root"]
 custom_minimum_size = Vector2(460, 58)

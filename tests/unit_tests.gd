@@ -5,6 +5,7 @@ extends SceneTree
 # Usage: godot --headless --path <project> -s res://tests/unit_tests.gd
 const Balance := preload("res://scripts/balance.gd")
 const Library := preload("res://scripts/ui/library.gd")
+const ButtonCursor := preload("res://scripts/ui/button_cursor.gd")
 const Palette := preload("res://scripts/palette.gd")
 const GameScript := preload("res://scripts/game.gd")
 const GemScript := preload("res://scripts/gem.gd")
@@ -2262,6 +2263,265 @@ func test_pause_freezes_the_world_and_resume_restores_it() -> void:
 		"resuming restores the world")
 	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	check(game.phase == game.Phase.PAUSED, "losing focus mid-run pauses")
+	game.free()
+
+
+func _tap(game, code: Key, echo := false) -> void:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.physical_keycode = code
+	key.pressed = true
+	key.echo = echo
+	game._unhandled_input(key)
+
+
+func test_level_up_is_picked_with_the_keyboard() -> void:
+	var game = _new_game()
+	game.pending_levels = 1
+	game._process(0.0)
+	var cursor = game.upgrade_layer.cursor
+	check(cursor.selected == game.upgrade_layer._buttons[0], "the first card starts selected")
+	for i in 5:
+		_tap(game, KEY_S, true)
+	check(cursor.selected == game.upgrade_layer._buttons[0], "a movement key held since before the menu does not move the selection")
+	_tap(game, KEY_SPACE, true)
+	check(game.phase == game.Phase.LEVEL_UP, "a held Space does not confirm")
+	_tap(game, KEY_DOWN)
+	_tap(game, KEY_S)
+	check(cursor.selected == game.upgrade_layer._buttons[2], "Down and S move down")
+	_tap(game, KEY_DOWN)
+	check(cursor.selected == game.upgrade_layer._buttons[2], "the selection stops at the last card")
+	_tap(game, KEY_W)
+	_tap(game, KEY_UP)
+	_tap(game, KEY_UP)
+	check(cursor.selected == game.upgrade_layer._buttons[0], "W and Up move up and stop at the first card")
+	_tap(game, KEY_DOWN)
+	_tap(game, KEY_RIGHT)
+	_tap(game, KEY_SHIFT)
+	check(cursor.selected == game.upgrade_layer._buttons[1] and game.phase == game.Phase.LEVEL_UP, "the other keys do nothing here")
+	var pick: String = game.level_choices[1]
+	var before: int = game.item_level(pick)
+	_tap(game, KEY_SPACE)
+	check(game.item_level(pick) == before + 1 and game.phase == game.Phase.PLAYING, "Space takes the selected card")
+	game.pending_levels = 1
+	game._process(0.0)
+	check(cursor.selected == game.upgrade_layer._buttons[0], "the next menu starts on the first card again")
+	game.free()
+
+
+func test_only_the_selected_card_is_lit_and_a_resting_mouse_does_not_select() -> void:
+	var game = _new_game()
+	for round_index in 3:
+		game.pending_levels = 1
+		game._process(0.0)
+		_tap(game, KEY_DOWN)
+		var lit := 0
+		for button: Button in game.upgrade_layer._buttons:
+			lit += 1 if (button.get_theme_stylebox("normal") as StyleBoxFlat).shadow_size > 0 else 0
+		check(lit == 1, "one card is lit after reopening %d times, got %d" % [round_index, lit])
+		_tap(game, KEY_SPACE)
+	game.pending_levels = 1
+	game._process(0.0)
+	var motion := InputEventMouseMotion.new()
+	game.upgrade_layer._buttons[2].gui_input.emit(motion)
+	check(game.upgrade_layer.cursor.selected == game.upgrade_layer._buttons[0], "a mouse resting on a card does not select it")
+	motion.relative = Vector2(3, 0)
+	game.upgrade_layer._buttons[2].gui_input.emit(motion)
+	check(game.upgrade_layer.cursor.selected == game.upgrade_layer._buttons[2], "a moving mouse does")
+	game.free()
+
+
+func test_title_works_with_the_keyboard() -> void:
+	ButtonCursor.forget()
+	var game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	var title: Node = game.title_layer.get_node("Root")
+	var switches = title.get_node("Settings")
+	var cursor = game.title_layer.cursor
+	check(cursor.selected == title.get_node("Start"), "the title opens on Start")
+	_tap(game, KEY_UP)
+	check(cursor.selected == title.get_node("Start"), "up from Start stays")
+	for button_name in ["RankingButton", "LibraryButton", "Quit", "Quit"]:
+		_tap(game, KEY_DOWN)
+		check(cursor.selected == title.get_node(button_name), "down goes to %s, and stops at the last" % button_name)
+	_tap(game, KEY_LEFT)
+	_tap(game, KEY_LEFT)
+	_tap(game, KEY_DOWN)
+	check(cursor.selected == title.get_node("LicensesButton"), "left goes to the licenses, which have nothing around them")
+	_tap(game, KEY_ENTER)
+	check(game.licenses_layer.visible and game.phase == game.Phase.TITLE, "Enter opens the selected button instead of starting")
+	_tap(game, KEY_ESCAPE)
+	_tap(game, KEY_RIGHT)
+	check(cursor.selected == title.get_node("Quit"), "right comes back to the button it left")
+	_tap(game, KEY_W)
+	_tap(game, KEY_W)
+	_tap(game, KEY_D)
+	check(cursor.selected == switches.language_button, "right goes to the switches")
+	_tap(game, KEY_UP)
+	_tap(game, KEY_DOWN)
+	_tap(game, KEY_D)
+	check(cursor.selected == switches.bgm_button, "the switches stop at their edges too")
+	_tap(game, KEY_A)
+	check(cursor.selected == title.get_node("RankingButton"), "left comes back to the button it left")
+	_tap(game, KEY_D)
+	check(cursor.selected == switches.bgm_button, "right goes back to the switch it left")
+	_tap(game, KEY_A)
+	_tap(game, KEY_SPACE)
+	check(game.title_layer.is_ranking_open(), "Space opens the ranking")
+	_tap(game, KEY_SPACE)
+	check(not game.title_layer.is_ranking_open(), "Space closes it again")
+	title.get_node("Quit").visible = false
+	_tap(game, KEY_S)
+	_tap(game, KEY_S)
+	check(cursor.selected == title.get_node("LibraryButton"), "a hidden Quit (browser) is never reached")
+	_tap(game, KEY_UP)
+	_tap(game, KEY_UP)
+	_tap(game, KEY_ENTER)
+	check(game.phase == game.Phase.PLAYING, "Enter on Start starts the run")
+	game.free()
+	# Going back to the title rebuilds the scene.
+	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	cursor = game.title_layer.cursor
+	check(cursor.selected == game.title_layer.get_node("Root/Start"), "a rebuilt title opens on Start")
+	_tap(game, KEY_D)
+	check(cursor.selected == game.title_layer.get_node("Root/Settings").bgm_button, "and still remembers the switch")
+	game.free()
+
+
+func test_library_works_with_the_keyboard() -> void:
+	Library.forget()
+	var game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(game)
+	var library = game.library_layer
+	game._open_library()
+	check(library.selected == Balance.WEAPON_ORDER[0], "the library first opens on the first weapon")
+	_tap(game, KEY_LEFT)
+	_tap(game, KEY_UP)
+	check(library.selected == Balance.WEAPON_ORDER[0], "the first item is the edge")
+	for i in 3:
+		_tap(game, KEY_S)
+	check(library.selected == Balance.PASSIVE_ORDER[0], "down goes from the weapons into the passives")
+	for i in 6:
+		_tap(game, KEY_RIGHT)
+	check(library.selected == Balance.PASSIVE_ORDER[4], "right stops at the end of the row")
+	for i in 4:
+		_tap(game, KEY_A)
+	_tap(game, KEY_S)
+	check(library.selected == Balance.PASSIVE_ORDER[5], "left and down reach the last row")
+	_tap(game, KEY_SPACE)
+	_tap(game, KEY_ENTER)
+	check(library.visible, "the confirm keys do not leave from an item")
+	for code: Key in [KEY_SPACE, KEY_ENTER]:
+		_tap(game, KEY_DOWN)
+		_tap(game, KEY_DOWN)
+		check(library._on_back and library.selected == Balance.PASSIVE_ORDER[5], "down from the last row reaches Back and keeps the item on show")
+		_tap(game, KEY_UP)
+		check(not library._on_back and library.selected == Balance.PASSIVE_ORDER[5], "up returns to the item")
+		_tap(game, KEY_DOWN)
+		_tap(game, code)
+		check(not library.visible, "key %d on Back leaves the library" % code)
+		game._open_library()
+		check(not library._on_back and library.selected == Balance.PASSIVE_ORDER[5], "the library reopens on the item last viewed, not on Back")
+	for code: Key in [KEY_ESCAPE, KEY_BACKSPACE, KEY_SHIFT, KEY_P]:
+		_tap(game, code)
+		check(not library.visible, "key %d leaves the library" % code)
+		game._open_library()
+		check(library.selected == Balance.PASSIVE_ORDER[5], "the library reopens on the item last viewed")
+	_tap(game, KEY_UP)
+	_tap(game, KEY_UP)
+	check(library.selected == Balance.WEAPON_ORDER[10], "up goes back into the weapons")
+	Library.forget()
+	game.free()
+
+
+func test_result_screen_works_with_the_keyboard() -> void:
+	var layer = (load("res://scenes/ui/game_over.tscn") as PackedScene).instantiate()
+	root.add_child(layer)
+	var asked: Array[String] = []
+	layer.restart_requested.connect(func() -> void: asked.append("restart"))
+	layer.title_requested.connect(func() -> void: asked.append("title"))
+	var press := func(code: Key) -> void:
+		var key := InputEventKey.new()
+		key.keycode = code
+		key.pressed = true
+		layer.cursor.handle_key(key)
+	press.call(KEY_SPACE)
+	press.call(KEY_DOWN)
+	press.call(KEY_ENTER)
+	check(asked == ["restart", "title"], "the result opens on Retry, and down reaches To Title, got %s" % [asked])
+	layer.free()
+
+
+func test_licenses_scroll_with_a_held_key() -> void:
+	var layer = (load("res://scenes/ui/licenses.tscn") as PackedScene).instantiate()
+	root.add_child(layer)
+	layer.open()
+	var bar: VScrollBar = layer.get_node("Root/Body").get_v_scroll_bar()
+	bar.max_value = 5000.0
+	bar.page = 480.0
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_DOWN
+	key.pressed = true
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	layer._process(0.5)
+	check(bar.value > 300.0, "holding Down scrolls the text, got %f" % bar.value)
+	key.pressed = false
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	var at := bar.value
+	layer._process(0.5)
+	check(bar.value == at, "it stops when the key is up")
+	layer.free()
+
+
+func test_pause_menu_works_with_the_keyboard() -> void:
+	ButtonCursor.forget()
+	var game = _new_game()
+	for code: Key in [KEY_SHIFT, KEY_ESCAPE, KEY_P]:
+		_tap(game, code)
+		check(game.phase == game.Phase.PAUSED, "key %d pauses" % code)
+		_tap(game, code)
+		check(game.phase == game.Phase.PLAYING, "key %d resumes" % code)
+	_tap(game, KEY_SHIFT)
+	var cursor = game.pause_layer.cursor
+	_tap(game, KEY_S)
+	_tap(game, KEY_SPACE)
+	check(game.library_layer.visible, "the library opens from the second button")
+	_tap(game, KEY_SHIFT)
+	check(not game.library_layer.visible and game.phase == game.Phase.PAUSED, "the pause key closes the library, not the pause")
+	_tap(game, KEY_DOWN)
+	check(cursor.selected == game.pause_layer.get_node("Root/ToTitle"), "down reaches To Title")
+	var switches = game.pause_layer.get_node("Root/Settings")
+	var row := [switches.language_button, switches.bgm_button, switches.sfx_button]
+	for steps in 3:
+		_tap(game, KEY_DOWN)
+		check(cursor.selected == row[maxi(steps - 1, 0)], "down from To Title lands on the switch last left")
+		if steps > 0:
+			_tap(game, KEY_RIGHT)
+		_tap(game, KEY_UP)
+		check(cursor.selected == game.pause_layer.get_node("Root/ToTitle"), "up from switch %d lands on To Title" % steps)
+	_tap(game, KEY_SHIFT)
+	_tap(game, KEY_SHIFT)
+	_tap(game, KEY_UP)
+	check(cursor.selected == game.pause_layer.get_node("Root/Resume"), "up from Resume stays")
+	for i in 4:
+		_tap(game, KEY_DOWN)
+	_tap(game, KEY_RIGHT)
+	check(cursor.selected == switches.sfx_button, "the switch is remembered when the pause menu reopens")
+	_tap(game, KEY_A)
+	check(cursor.selected == switches.bgm_button, "left moves along the switches")
+	var sound = load("res://scripts/sound_settings.gd")
+	var was_on: bool = sound.is_on(sound.BGM_BUS)
+	_tap(game, KEY_SPACE)
+	check(sound.is_on(sound.BGM_BUS) != was_on, "Space flips the BGM switch")
+	_tap(game, KEY_SPACE)
+	_tap(game, KEY_SHIFT)
+	_tap(game, KEY_SHIFT)
+	check(cursor.selected == game.pause_layer.get_node("Root/Resume"), "the menu opens on Resume again")
+	_tap(game, KEY_SPACE)
+	check(game.phase == game.Phase.PLAYING, "Space on Resume resumes")
 	game.free()
 
 

@@ -550,7 +550,7 @@ func _finish(survived: bool) -> void:
 		lines.append(tr("生存 %s / %s") % [UiText.format_time(elapsed), UiText.format_time(Balance.TIME_LIMIT)])
 	game_over_layer.show_result(survived, score, rank, scores.best, lines, boss != null)
 	await get_tree().create_timer(GAME_OVER_DELAY).timeout
-	transition.run(game_over_layer.show)
+	game_over_layer.visible = true
 
 
 func _open_level_up() -> void:

@@ -72,6 +72,7 @@
 | `run.bat`・`run.ps1` | 手触り確認の起動（固定したブランチ、なければ main）。体験版はなし |
 | `play.cmd`・`play.ps1` | 手触り確認の固定の管理（`-Pin -Note`・`-List`・`-Unpin`） |
 | `push-itch.ps1` | itch.io への butler push（ページは `neon-geometry` の1つ。公開までは Draft。テスト用ページは置かない） |
+| `store/capture_store_shots.gd` | ストアの画面写真（タイトル・戦闘・レベルアップ・リザルト・ボス2形態）を撮る。ウィンドウが要る。武器・時刻・スコア・ボスの場面はスクリプトで用意する。出力は `dist/store-images/<版>/` |
 | `store/render_key_art.gd` | ストアのカバー画像（BOOTH 1000×1000、itch.io カバー 630×500・バナー 960×300）をコードで描く。`--resolution` で2倍の大きさを渡し、`-- square`／`cover`／`banner` を選ぶ。出力は `dist/store-images/<版>/keyart/` |
 | `export/export_windows.ps1` | 書き出し〜zip。`build\` と `dist\releases\<版>\` に出し、SHA256 を表示 |
 | `export/export_web.cmd`・`export_web.ps1` | ブラウザ版の書き出し〜zip（プリセット `Web`、スレッドなし）。`build\web\` と `dist\releases\<版>\NEON_GEOMETRY-<版>-html5.zip`（itch.io の HTML5 用に index.html が zip の直下）に出す |

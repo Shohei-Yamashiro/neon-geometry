@@ -2632,6 +2632,31 @@ func test_breaking_every_pod_transforms_the_core() -> void:
 	game.free()
 
 
+# Left behind, the armoured boss closes in faster than the fastest player, and only turns heavy again once near (T-20261228-006).
+func test_armoured_boss_catches_up_when_left_behind() -> void:
+	var game = _boss_game()
+	var boss = game.boss
+	_finish_entry(game)
+	var top_speed: float = (Balance.PASSIVES["move"]["speed"] as Array).max()
+	check(Balance.BOSS_HURRY_SPEED > top_speed, "the hurry beats the fastest player")
+	var at: Vector2 = game.player.global_position
+	boss.global_position = at + Vector2(Balance.BOSS_CATCH_UP - 10.0, 0.0)
+	boss._physics_process(DT)
+	check(not boss._hurrying, "inside BOSS_CATCH_UP the boss stays heavy")
+	boss.global_position = at + Vector2(Balance.BOSS_CATCH_UP + 10.0, 0.0)
+	var before: float = boss.global_position.distance_to(at)
+	boss._physics_process(DT)
+	check(before - boss.global_position.distance_to(at) > top_speed * DT, "past BOSS_CATCH_UP it closes in faster than the player can run")
+	boss.global_position = at + Vector2(Balance.BOSS_HURRY_UNTIL + 50.0, 0.0)
+	boss._physics_process(DT)
+	check(boss._hurrying, "it keeps hurrying well inside BOSS_CATCH_UP")
+	boss.global_position = at + Vector2(Balance.BOSS_HURRY_UNTIL - 5.0, 0.0)
+	before = boss.global_position.distance_to(at)
+	boss._physics_process(DT)
+	check(not boss._hurrying and before - boss.global_position.distance_to(at) < Balance.BOSS_HEAVY_SPEED * DT * 1.5, "once near it is heavy again")
+	game.free()
+
+
 # Every boss outline must fill (a polygon that fails to triangulate logs an error each frame and fails the bots).
 func test_boss_outlines_triangulate() -> void:
 	var part = load("res://scripts/boss_part.gd").new()

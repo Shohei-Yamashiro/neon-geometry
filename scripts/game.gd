@@ -80,6 +80,8 @@ var xp_to_next := Balance.xp_to_next(1)
 var _merge_cd := 0.0
 var _xp_carry := 0.0
 var pending_levels := 0
+# Real seconds left of the slow start after a level-up pick; it waits while the run is paused.
+var _ease_left := 0.0
 # Owned items in pick order: weapon id -> weapon node, passive id -> stage (1..6).
 var weapons := {}
 var passives := {}
@@ -133,7 +135,13 @@ func _ready() -> void:
 		audio.play_music("title")
 
 
+# Engine.time_scale outlives the scene, so a run left mid-ease must not slow the next one.
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
 func _physics_process(delta: float) -> void:
+	_ease_back()
 	camera.update_shake(delta)
 	if phase != Phase.PLAYING:
 		return
@@ -154,6 +162,16 @@ func _physics_process(delta: float) -> void:
 	if _merge_cd <= 0.0:
 		_merge_cd = Balance.GEM_MERGE_INTERVAL
 		_merge_gems()
+
+
+# After a level-up pick the whole fight picks up speed again instead of jumping back to full.
+# Counts physics ticks, not delta: delta itself shrinks with the time scale.
+func _ease_back() -> void:
+	if phase != Phase.PLAYING or _ease_left <= 0.0:
+		Engine.time_scale = 1.0
+		return
+	Engine.time_scale = lerpf(1.0, Balance.LEVEL_UP_EASE_FROM, _ease_left / Balance.LEVEL_UP_EASE_TIME)
+	_ease_left = maxf(0.0, _ease_left - 1.0 / Engine.physics_ticks_per_second)
 
 
 # Resting gems that share a grid cell fuse into one, keeping the gem count (and draw cost) down.
@@ -633,6 +651,8 @@ func _apply_upgrade(id: String) -> void:
 	upgrade_layer.visible = false
 	phase = Phase.PLAYING
 	world.process_mode = Node.PROCESS_MODE_INHERIT
+	_ease_left = Balance.LEVEL_UP_EASE_TIME
+	_ease_back()
 	fx.ring(player.global_position, Palette.hdr(UI_ACCENT, 1.6), 70.0, 0.35)
 	audio.play("select")
 

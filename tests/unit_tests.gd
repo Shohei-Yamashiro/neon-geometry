@@ -2547,6 +2547,54 @@ func test_level_up_opens_choices_and_applies_the_pick() -> void:
 	game.free()
 
 
+func _pick_first_upgrade(game) -> void:
+	game.pending_levels = 1
+	game._process(0.0)
+	game._physics_process(DT)
+	check(Engine.time_scale == 1.0, "the choices themselves run at normal speed")
+	game._on_choice_pressed(0)
+
+
+func test_a_level_up_pick_eases_back_to_full_speed() -> void:
+	var game = _new_game()
+	var ease_ticks := roundi(Balance.LEVEL_UP_EASE_TIME * Engine.physics_ticks_per_second)
+	_pick_first_upgrade(game)
+	check(is_equal_approx(Engine.time_scale, Balance.LEVEL_UP_EASE_FROM), "the fight restarts slow, got %.2f" % Engine.time_scale)
+	check(game.phase == game.Phase.PLAYING and game.world.process_mode == Node.PROCESS_MODE_INHERIT, "but it restarts at once")
+	var last := Engine.time_scale
+	for i in ease_ticks:
+		game._physics_process(DT * Engine.time_scale)
+		check(Engine.time_scale >= last, "the speed only climbs")
+		last = Engine.time_scale
+	game._physics_process(DT)
+	check(Engine.time_scale == 1.0, "full speed is back after LEVEL_UP_EASE_TIME, got %.3f" % Engine.time_scale)
+
+	_pick_first_upgrade(game)
+	for i in 5:
+		game._physics_process(DT)
+	var before := Engine.time_scale
+	game._pause()
+	for i in ease_ticks * 2:
+		game._physics_process(DT)
+	check(Engine.time_scale == 1.0, "the pause menu runs at normal speed")
+	game._resume()
+	game._physics_process(DT)
+	check(Engine.time_scale > before and Engine.time_scale < before + 0.1, "resuming carries on from where the ease stopped, got %.2f" % Engine.time_scale)
+
+	_pick_first_upgrade(game)
+	check(is_equal_approx(Engine.time_scale, Balance.LEVEL_UP_EASE_FROM), "a new pick starts the ease over")
+	ScoreStore.persist = false
+	game._finish(false)
+	game._physics_process(DT)
+	check(Engine.time_scale == 1.0, "the result screen runs at normal speed")
+	game.free()
+
+	game = _new_game()
+	_pick_first_upgrade(game)
+	game.free()
+	check(Engine.time_scale == 1.0, "leaving the scene mid-ease leaves no slowdown behind")
+
+
 func test_several_levels_from_one_gem_are_offered_one_by_one() -> void:
 	var game = _new_game()
 	game._on_gem_collected(game.xp_to_next + Balance.xp_to_next(2) + 1)

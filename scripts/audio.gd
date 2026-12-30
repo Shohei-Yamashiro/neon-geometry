@@ -39,6 +39,7 @@ const SOUNDS := {
 	"levelup": [-8.0, 0.2, 1, 0.0],
 	"select": [-9.0, 0.05, 1, 0.0],
 	"ui": [-11.0, 0.03, 2, 0.0],
+	"transition": [-16.0, 0.3, 1, 0.0],
 	"start": [-7.0, 0.3, 1, 0.0],
 	"clear": [-5.0, 0.5, 1, 0.0],
 	"gameover": [-5.0, 0.5, 1, 0.0],
@@ -145,6 +146,20 @@ func play(sound: String, pitch: float = 1.0) -> void:
 		if id != AudioStreamPlaybackPolyphonic.INVALID_ID:
 			ids.append(id)
 	_voices[sound] = ids
+
+
+# For a sound that has to ring on while the scene (and this node with it) is reloaded.
+func play_across_reload(sound: String) -> void:
+	if _silent:
+		return
+	var player := AudioStreamPlayer.new()
+	player.stream = _streams[sound]
+	player.volume_db = float(SOUNDS[sound][0])
+	player.bus = SoundSettings.SFX_BUS
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
+	player.finished.connect(player.queue_free)
+	get_tree().root.add_child(player)
+	player.play()
 
 
 func hold_loop(sound: String, level: float) -> void:

@@ -1,10 +1,10 @@
 extends Node2D
 
-# The boss that arrives when the clock runs out (placeholder look, to be designed with the owner).
-# Stage 1 (armour): a guarded heptagon core with four pentagon pods turning around it. The pods take turns
-#   firing a fan at the player; each one broken stops its attack.
-# Stage 2 (core): with every pod gone the core transforms into a spiked star and fights alone: rings of shots
-#   and a telegraphed charge. Breaking the core clears the run.
+# The boss that arrives when the clock runs out (look picked by the owner, 2026-12-13).
+# Stage 1 (armour): five armour plates close round a guarded heptagon core like a shell. Heavy and slow. The
+#   plates take turns firing a fan at the player and launch small enemies that swing round behind the player.
+# Stage 2 (core): with every plate gone the shell shatters and the core opens into swept wings. Quick: it
+#   circles the player with afterimages, fires rings of shots and makes telegraphed charges. Breaking it clears the run.
 # Strength is fixed; a stronger build simply finishes it sooner (the clear has a time bonus).
 
 const Palette := preload("res://scripts/palette.gd")
@@ -14,14 +14,6 @@ const PartScript := preload("res://scripts/boss_part.gd")
 const EnemyShotScript := preload("res://scripts/enemy_shot.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 
-# Look trial (T-20261213-001), shown to the owner side by side:
-#   "A" fortress: four armour plates close round the core like a shell; bare, the core is a slim arrowhead.
-#   "B" carrier: a wide hull with four hangar pods that launch the small enemies; bare, it folds into swept wings.
-#   "AB" (the owner's pick, 2026-12-13): the fortress shell first, the swept wings once bare.
-#   "C" rings: two counter-turning rings carry the pods; bare, the rings fold into a spinning five-point star.
-# Every look is heavy and slow while armoured, launches enemies that swing round behind the player, and turns
-# quick once bare (circles the player, charges more often, leaves afterimages).
-static var look := "AB"
 const TRAIL_POINTS := 7
 
 signal pod_broken(at: Vector2)
@@ -52,8 +44,6 @@ var _dash_length := 0.0
 var _drift_sign := 1.0
 var _sortie_cd := 2.5
 var _sortie_flip := 1.0
-var _hull_angle := PI / 2.0
-var _ring_angle := 0.0
 var _orbit_sign := 1.0
 var _orbit_cd := 2.0
 var _heading := Vector2.DOWN
@@ -70,29 +60,21 @@ func _ready() -> void:
 	core = PartScript.new()
 	core.guarded = true
 	core.setup("boss_core", Balance.BOSS_CORE_HP, Balance.BOSS_CORE_RADIUS, 7, ARMOR_COLOR, Balance.BOSS_CONTACT_DAMAGE)
-	if look == "B":
-		core.shape = "hull"
-	elif look == "C":
-		core.radius = Balance.BOSS_CORE_RADIUS * 0.8
 	core.broken.connect(_on_core_broken)
 	add_child(core)
 	for i in Balance.BOSS_POD_COUNT:
 		var pod: Node2D = PartScript.new()
 		pod.guarded = true
-		pod.setup("boss_pod", Balance.BOSS_POD_HP, Balance.BOSS_POD_RADIUS, 5, Palette.ENEMIES[0], Balance.BOSS_POD_CONTACT_DAMAGE)
-		if look == "A" or look == "AB":
-			pod.shape = "plate"
-			pod.plate_orbit = 86.0
-			pod.plate_inner = 64.0
-			pod.plate_outer = 100.0
-			pod.plate_span = 0.6
-			pod.color = ARMOR_COLOR
-		elif look == "B":
-			pod.radius = Balance.BOSS_POD_RADIUS * 0.85
+		pod.setup("boss_pod", Balance.BOSS_POD_HP, Balance.BOSS_POD_RADIUS, 5, ARMOR_COLOR, Balance.BOSS_POD_CONTACT_DAMAGE)
+		pod.shape = "plate"
+		pod.plate_orbit = 86.0
+		pod.plate_inner = 64.0
+		pod.plate_outer = 100.0
+		pod.plate_span = 0.6
 		pod.broken.connect(_on_pod_broken)
 		add_child(pod)
 		pods.append(pod)
-	_place_pods(0.0)
+	_place_pods()
 
 
 func live_pods() -> Array[Node2D]:
@@ -119,9 +101,8 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 	if stage == Stage.DEAD or _player == null:
 		return
-	_pod_angle += Balance.BOSS_POD_SPIN * delta * (0.35 if look == "A" or look == "AB" else 1.0)
-	_ring_angle += delta * 0.5
-	_place_pods(delta)
+	_pod_angle += Balance.BOSS_POD_SPIN * delta
+	_place_pods()
 	_update_trail(delta)
 	match stage:
 		Stage.ENTER:
@@ -145,11 +126,9 @@ func _physics_process(delta: float) -> void:
 				_sortie_cd = Balance.BOSS_SORTIE_INTERVAL
 				_launch_sortie()
 		Stage.TRANSFORM:
-			core.rotation += delta * (8.0 if look == "C" else 0.0)
-			if core.shape == "wing":
-				# The wings open once the shell's shards have cleared the core.
-				core.unfold = clampf((_stage_time / Balance.BOSS_TRANSFORM_TIME - 0.25) / 0.6, 0.0, 1.0)
-				core.queue_redraw()
+			# The wings open once the shell's shards have cleared the core.
+			core.unfold = clampf((_stage_time / Balance.BOSS_TRANSFORM_TIME - 0.25) / 0.6, 0.0, 1.0)
+			core.queue_redraw()
 			if _stage_time >= Balance.BOSS_TRANSFORM_TIME:
 				_set_stage(Stage.CORE)
 				core.set_guarded(false)
@@ -162,33 +141,14 @@ func _set_stage(next: Stage) -> void:
 	_stage_time = 0.0
 
 
-func _place_pods(delta: float) -> void:
-	if look == "B" and _player != null:
-		# The hull turns slowly to face the player, like something heavy.
-		var want := (_player.global_position - global_position).angle()
-		_hull_angle = rotate_toward(_hull_angle, want, delta * 0.5)
-		core.rotation = _hull_angle if stage == Stage.ENTER or stage == Stage.ARMOR else core.rotation
-	var alive_pods := pods.size()
-	for i in alive_pods:
+func _place_pods() -> void:
+	for i in pods.size():
 		var pod := pods[i]
 		if not is_instance_valid(pod):
 			continue
-		match look:
-			"A", "AB":
-				var angle_a := _pod_angle + TAU * float(i) / float(alive_pods)
-				pod.position = Vector2.from_angle(angle_a) * pod.plate_orbit
-				pod.rotation = angle_a
-			"B":
-				# Two hangars on each flank of the hull and one at the stern.
-				var spot := Vector2(-78.0, 0.0)
-				if i < 4:
-					spot = Vector2(38.0 if i < 2 else -38.0, 70.0 if i % 2 == 0 else -70.0)
-				pod.position = spot.rotated(_hull_angle)
-				pod.rotation = _hull_angle
-			_:
-				var angle_c := -_ring_angle * 1.3 + TAU * float(i) / float(alive_pods)
-				pod.position = Vector2.from_angle(angle_c) * 122.0
-				pod.rotation = angle_c
+		var angle := _pod_angle + TAU * float(i) / float(pods.size())
+		pod.position = Vector2.from_angle(angle) * pod.plate_orbit
+		pod.rotation = angle
 
 
 # Hangs about BOSS_KEEP_DISTANCE from the player, sliding sideways so shots come from changing angles.
@@ -226,12 +186,9 @@ func _pod_fire() -> void:
 
 
 func _update_core(delta: float) -> void:
-	if look == "C":
-		core.rotation += delta * (4.0 if _dash_state == 0 else 9.0)
-	else:
-		# The arrowhead and the dart point where they are heading (at the player while charging).
-		var face := _dash_dir if _dash_state != 0 else _heading
-		core.rotation = rotate_toward(core.rotation, face.angle(), delta * 10.0)
+	# The wings point where they are heading (at the player while charging).
+	var face := _dash_dir if _dash_state != 0 else _heading
+	core.rotation = rotate_toward(core.rotation, face.angle(), delta * 10.0)
 	if _dash_state == 0:
 		# Bare and light, the core circles the player quickly and switches direction now and then.
 		_swift_move(delta)
@@ -303,23 +260,13 @@ func _on_pod_broken(pod: Node2D) -> void:
 		_transform()
 
 
-# The armour is gone: the core flares, sheds its shell and becomes a spiked star.
+# The armour is gone: the core flares, sheds its shell and folds out into swept wings.
 func _transform() -> void:
 	_set_stage(Stage.TRANSFORM)
-	match look:
-		"A":
-			core.shape = "dart"
-			core.radius = Balance.BOSS_CORE_RADIUS * 0.75
-			core.sides = 3
-		"B", "AB":
-			core.shape = "wing"
-			core.unfold = 0.0 if look == "AB" else 1.0
-			core.radius = Balance.BOSS_CORE_RADIUS * 0.75
-			core.sides = 5
-		_:
-			core.spiky = true
-			core.sides = 5
-			core.radius = Balance.BOSS_CORE_RADIUS * 0.85
+	core.shape = "wing"
+	core.unfold = 0.0
+	core.radius = Balance.BOSS_CORE_RADIUS * 0.75
+	core.sides = 5
 	core.color = RAGE_COLOR
 	core.queue_redraw()
 	var fx := get_tree().get_first_node_in_group("fx")
@@ -351,19 +298,9 @@ func _draw() -> void:
 	if stage == Stage.DEAD:
 		return
 	var appear := clampf(_stage_time / Balance.BOSS_ENTER_TIME, 0.0, 1.0) if stage == Stage.ENTER else 1.0
-	match look:
-		"B":
-			# Booms from the hull out to each hangar.
-			var boom := Palette.hdr(ARMOR_COLOR, 0.9)
-			boom.a = 0.6 * appear
-			for pod in live_pods():
-				var base := Vector2(pod.position.rotated(-_hull_angle).x, 0.0).rotated(_hull_angle)
-				draw_line(base, pod.position, boom, 3.0)
-		"C":
-			_draw_rings(appear)
 	if stage == Stage.CORE:
 		_draw_trail()
-	if stage == Stage.TRANSFORM and core.shape == "wing" and look == "AB":
+	if stage == Stage.TRANSFORM:
 		_draw_shell_shards(_stage_time / Balance.BOSS_TRANSFORM_TIME)
 	if stage == Stage.ENTER:
 		var ring := Palette.hdr(CORE_COLOR, 1.4)
@@ -447,13 +384,9 @@ func _launch_sortie() -> void:
 		return
 	var away := (_player.global_position - global_position).normalized()
 	var origins: Array[Vector2] = []
-	if _shell_look():
-		# Off the outer end of each plate's runway (its lights ran outwards just before, see boss_part.gd).
-		for pod in live_pods():
-			origins.append(global_position + (pod.global_position - global_position).normalized() * (pod.plate_outer + 14.0))
-	else:
-		for pod in live_pods():
-			origins.append(pod.global_position + (pod.global_position - global_position).normalized() * pod.radius)
+	# Off the outer end of each plate's runway (its lights ran outwards just before, see boss_part.gd).
+	for pod in live_pods():
+		origins.append(global_position + (pod.global_position - global_position).normalized() * (pod.plate_outer + 14.0))
 	if origins.is_empty():
 		origins.append(global_position)
 	var fx := get_tree().get_first_node_in_group("fx")
@@ -474,25 +407,6 @@ func _launch_sortie() -> void:
 	Audio.sfx("enemy_shot")
 
 
-# Two counter-turning rings, a heptagon and a pentagon. Each broken pod takes a share of the rings away;
-# during the change of form they shrink into the core.
-func _draw_rings(appear: float) -> void:
-	var share := float(live_pods().size()) / float(Balance.BOSS_POD_COUNT)
-	var shrink := 1.0
-	if stage == Stage.TRANSFORM:
-		shrink = 1.0 - clampf(_stage_time / Balance.BOSS_TRANSFORM_TIME, 0.0, 1.0)
-		share = 1.0
-	elif stage == Stage.CORE:
-		return
-	for ring in [[7, 88.0, _ring_angle, 1.2], [5, 122.0, -_ring_angle * 1.3, 1.0]]:
-		var pts := Palette.regular_polygon(ring[0], ring[1] * shrink, ring[2])
-		var col := Palette.hdr(ARMOR_COLOR, ring[3])
-		col.a = 0.75 * appear
-		var edges := int(ceil(float(ring[0]) * share))
-		for e in edges:
-			draw_line(pts[e], pts[(e + 1) % pts.size()], col, 2.5)
-
-
 # Afterimages of the bare core, fading behind it as it darts about.
 func _draw_trail() -> void:
 	if not is_instance_valid(core):
@@ -507,10 +421,6 @@ func _draw_trail() -> void:
 		for p in pts:
 			turned.append(at + p.rotated(_trail_angles[i]))
 		draw_polyline(Palette.closed(turned), col, 2.0)
-
-
-func _shell_look() -> bool:
-	return look == "A" or look == "AB"
 
 
 # The bare core's heptagon shell breaks into its seven edges, which fly outwards and fade.

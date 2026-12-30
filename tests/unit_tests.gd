@@ -1557,6 +1557,17 @@ func test_gem_tiers_are_ascending() -> void:
 
 # --- Audio ---
 
+# noise() runs at the sample rate, where the phase lands on the same spot every time; it once held a
+# single value and so was silent after any filter.
+func test_synth_noise_changes_every_sample() -> void:
+	var buf: PackedFloat32Array = Synth.new(44100, 1).noise(0.1, {"attack": 0.0, "release": 0.0})
+	var held := 0
+	for i in range(1, buf.size()):
+		if buf[i] == buf[i - 1]:
+			held += 1
+	check(held < 5, "noise() should draw a new value every sample (%d of %d repeated)" % [held, buf.size()])
+
+
 func test_audio_files_are_imported() -> void:
 	for sound: String in AudioScript.SOUNDS:
 		var stream := load(AudioScript.SFX_DIR + sound + ".wav") as AudioStreamWAV

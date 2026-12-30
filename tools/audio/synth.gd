@@ -27,7 +27,8 @@ func silence(seconds: float) -> PackedFloat32Array:
 	return out
 
 
-# One voice. The pitch glides exponentially from f0 to f1; NOISE holds each random value for 1/f seconds.
+# One voice. The pitch glides exponentially from f0 to f1; NOISE holds each random value for 1/f seconds,
+# and draws a new one every sample from f = rate up, where the phase no longer wraps visibly.
 # opts: attack, release (seconds), decay (exponential rate per second), duty (SQUARE),
 #       vibrato_hz, vibrato (semitones), gain.
 func tone(wave: int, seconds: float, f0: float, f1: float = -1.0, opts: Dictionary = {}) -> PackedFloat32Array:
@@ -65,7 +66,7 @@ func tone(wave: int, seconds: float, f0: float, f1: float = -1.0, opts: Dictiona
 			Wave.TRIANGLE:
 				v = 4.0 * absf(phase - 0.5) - 1.0
 			Wave.NOISE:
-				if phase < before or i == 0:
+				if phase < before or i == 0 or freq >= float(rate):
 					held = rng.randf_range(-1.0, 1.0)
 				v = held
 		var env := minf(1.0, float(i) / attack) * minf(1.0, float(n - i) / release)

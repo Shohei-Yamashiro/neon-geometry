@@ -1,6 +1,7 @@
 extends Node2D
 
 const Language := preload("res://scripts/language.gd")
+const Keys := preload("res://scripts/keys.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const GemScript := preload("res://scripts/gem.gd")
 const HealScript := preload("res://scripts/heal_pickup.gd")
@@ -179,7 +180,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key == null or not key.pressed or key.echo:
 		return
 	if library_layer.visible:
-		if key.keycode in [KEY_ESCAPE, KEY_BACKSPACE, KEY_P]:
+		if Keys.hit(key, Keys.PAUSE) or key.keycode == KEY_BACKSPACE:
 			library_layer.close()
 		return
 	if licenses_layer.visible:
@@ -194,11 +195,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 				_start_game()
 		Phase.PLAYING:
-			if key.keycode in [KEY_ESCAPE, KEY_P]:
+			if Keys.hit(key, Keys.PAUSE):
 				_pause()
+		Phase.LEVEL_UP:
+			upgrade_layer.cursor.handle_key(key)
 		Phase.PAUSED:
-			if key.keycode in [KEY_ESCAPE, KEY_P]:
+			if Keys.hit(key, Keys.PAUSE):
 				_resume()
+			else:
+				pause_layer.cursor.handle_key(key)
 		Phase.GAME_OVER:
 			if game_over_layer.visible and key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_R]:
 				_restart()
@@ -229,7 +234,7 @@ func _pause() -> void:
 		return
 	phase = Phase.PAUSED
 	world.process_mode = Node.PROCESS_MODE_DISABLED
-	pause_layer.visible = true
+	pause_layer.open()
 	audio.play("ui")
 	audio.dim_music(true)
 

@@ -5,6 +5,7 @@ signal closed
 
 const Balance := preload("res://scripts/balance.gd")
 const ItemIconScript := preload("res://scripts/item_icon.gd")
+const Keys := preload("res://scripts/keys.gd")
 
 const TILE_SIZE := Vector2(64, 72)
 const TILE_STEP := Vector2(72, 80)
@@ -36,7 +37,13 @@ const VALUE_COLOR := Color(0.96, 0.97, 0.98)
 
 var _group := ButtonGroup.new()
 var _tiles: Array[Button] = []
+# Rows of tiles from top to bottom, weapons then passives, for the keyboard.
+var _rows: Array = []
+# The keyboard is on the Back button, below the tiles; the item on show stays as it was.
+var _on_back := false
 var selected := ""
+# Reopening the library shows the last item viewed, until the game is closed.
+static var _last_item := ""
 
 
 func _ready() -> void:
@@ -68,11 +75,76 @@ func _add_tiles(parent: Control, ids: Array, is_weapon: bool) -> void:
 		tile.set_meta("item", ids[i])
 		parent.add_child(tile)
 		_tiles.append(tile)
+		if i % TILES_PER_ROW == 0:
+			_rows.append([])
+		_rows[-1].append(tile)
 
 
 func open() -> void:
 	visible = true
-	show_item(Balance.WEAPON_ORDER[0], true)
+	var id: String = _last_item if _last_item != "" else str(Balance.WEAPON_ORDER[0])
+	show_item(id, Balance.WEAPONS.has(id))
+
+
+static func forget() -> void:
+	_last_item = ""
+
+
+# Up and down keep the column and reach Back below the last row; left and right stay in the row. Nothing
+# wraps around. The confirm keys only do something on Back.
+func handle_key(key: InputEventKey) -> void:
+	if _on_back:
+		if Keys.hit(key, Keys.CONFIRM):
+			close()
+		elif Keys.hit(key, Keys.UP):
+			_set_on_back(false)
+		return
+	var tile := _selected_tile()
+	var r := _row_of(tile)
+	var row: Array = _rows[r]
+	var place := row.find(tile)
+	if Keys.hit(key, Keys.LEFT) and place > 0:
+		_show_tile(row[place - 1])
+	elif Keys.hit(key, Keys.RIGHT) and place < row.size() - 1:
+		_show_tile(row[place + 1])
+	elif Keys.hit(key, Keys.UP) and r > 0:
+		_show_tile(_rows[r - 1][mini(place, _rows[r - 1].size() - 1)])
+	elif Keys.hit(key, Keys.DOWN):
+		if r == _rows.size() - 1:
+			_set_on_back(true)
+		else:
+			_show_tile(_rows[r + 1][mini(place, _rows[r + 1].size() - 1)])
+
+
+func _show_tile(tile: Button) -> void:
+	var id: String = tile.get_meta("item")
+	show_item(id, Balance.WEAPONS.has(id))
+
+
+func _selected_tile() -> Button:
+	for tile in _tiles:
+		if tile.get_meta("item") == selected:
+			return tile
+	return _tiles[0]
+
+
+func _row_of(tile: Button) -> int:
+	for r in _rows.size():
+		if tile in _rows[r]:
+			return r
+	return 0
+
+
+# Only one of the tile and the Back button is lit: the tile on show turns dim while the keyboard is on Back.
+func _set_on_back(on: bool) -> void:
+	_on_back = on
+	var back: Button = $Root/Back
+	if on:
+		back.add_theme_stylebox_override("normal", back.get_theme_stylebox("hover"))
+	else:
+		back.remove_theme_stylebox_override("normal")
+	for tile in _tiles:
+		tile.add_theme_stylebox_override("pressed", tile_hover_style if on else tile_selected_style)
 
 
 func close() -> void:
@@ -84,6 +156,8 @@ func close() -> void:
 
 func show_item(id: String, is_weapon: bool) -> void:
 	selected = id
+	_last_item = id
+	_set_on_back(false)
 	for tile in _tiles:
 		tile.set_pressed_no_signal(tile.get_meta("item") == id)
 	var data: Dictionary = Balance.WEAPONS[id] if is_weapon else Balance.PASSIVES[id]

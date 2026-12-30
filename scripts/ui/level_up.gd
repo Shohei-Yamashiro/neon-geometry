@@ -5,17 +5,22 @@ signal chosen(index: int)
 const Palette := preload("res://scripts/palette.gd")
 const Balance := preload("res://scripts/balance.gd")
 const ItemIconScript := preload("res://scripts/item_icon.gd")
+const ButtonCursor := preload("res://scripts/ui/button_cursor.gd")
 
 @onready var _buttons: Array[Button] = [$Root/Choice0, $Root/Choice1, $Root/Choice2]
+
+var cursor: ButtonCursor
 
 
 func _ready() -> void:
 	for i in _buttons.size():
 		_buttons[i].pressed.connect(chosen.emit.bind(i))
+	cursor = ButtonCursor.new([[[_buttons[0]], [_buttons[1]], [_buttons[2]]]], _buttons[0])
 
 
 # choices are "weapon:<id>" / "passive:<id>"; level_of returns the owned stage of a choice.
 func show_choices(choices: Array[String], level_of: Callable) -> void:
+	cursor.close()
 	for i in _buttons.size():
 		var button := _buttons[i]
 		button.visible = i < choices.size()
@@ -49,6 +54,7 @@ func show_choices(choices: Array[String], level_of: Callable) -> void:
 			var offset := 1 if is_weapon else 0
 			detail.text = stats_detail(data, stage - offset, stage + 1 - offset)
 			heading.add_theme_color_override("font_color", Color(0.96, 0.97, 0.98))
+	cursor.open()
 	visible = true
 
 

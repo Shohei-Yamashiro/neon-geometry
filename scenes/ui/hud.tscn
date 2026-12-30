@@ -258,5 +258,5 @@ offset_right = 1280.0
 offset_bottom = 712.0
 theme_override_colors/font_color = Color(0.7, 0.85, 0.95, 0.75)
 theme_override_font_sizes/font_size = 18
-text = "WASD / 方向キーで移動    武器は自動で攻撃    Esc でポーズ"
+text = "WASD / 方向キーで移動    武器は自動で攻撃    Shift / Esc でポーズ"
 horizontal_alignment = 1

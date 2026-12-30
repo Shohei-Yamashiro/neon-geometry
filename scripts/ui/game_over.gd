@@ -4,6 +4,9 @@ signal restart_requested
 signal title_requested
 
 const Palette := preload("res://scripts/palette.gd")
+const ButtonCursor := preload("res://scripts/ui/button_cursor.gd")
+
+var cursor: ButtonCursor
 
 @onready var _title: Label = $Root/Title
 @onready var _score: Label = $Root/Score
@@ -14,6 +17,8 @@ const Palette := preload("res://scripts/palette.gd")
 func _ready() -> void:
 	$Root/Restart.pressed.connect(restart_requested.emit)
 	$Root/ToTitle.pressed.connect(title_requested.emit)
+	cursor = ButtonCursor.new([[[$Root/Restart], [$Root/ToTitle]]], $Root/Restart)
+	cursor.open()
 
 
 # rank is the 0-based ranking slot of this run, or -1 when it did not rank in.

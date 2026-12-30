@@ -610,6 +610,8 @@ func _open_level_up() -> void:
 		return
 	phase = Phase.LEVEL_UP
 	world.process_mode = Node.PROCESS_MODE_DISABLED
+	# The particles wait too: a shatter played out behind the menu would leave its enemies simply missing afterwards.
+	fx.process_mode = Node.PROCESS_MODE_INHERIT
 	upgrade_layer.show_choices(level_choices, item_level)
 	audio.play("levelup")
 
@@ -683,8 +685,8 @@ func _apply_upgrade(id: String) -> void:
 		passives[parts[1]] = int(passives.get(parts[1], 0)) + 1
 		_apply_stats()
 	upgrade_layer.close()
-	# The world stood still behind the menu while the particles played out, so a strike's flash would come back
-	# without its sparks, over enemies already gone.
+	fx.process_mode = Node.PROCESS_MODE_ALWAYS
+	# A strike's flash from before the menu would hang on through the slow start, so it does not come back.
 	get_tree().call_group("afterimages", "clear_afterimages")
 	phase = Phase.PLAYING
 	world.process_mode = Node.PROCESS_MODE_INHERIT
@@ -747,7 +749,7 @@ func _build_world() -> void:
 	player.global_position = Vector2.ZERO
 	fx = FxScript.new()
 	fx.name = "Fx"
-	# Keeps bursts animating while the world is frozen for level-up and game over.
+	# Keeps bursts animating while the world is frozen for a pause and game over (not for level-up: see _open_level_up).
 	fx.process_mode = Node.PROCESS_MODE_ALWAYS
 	world.add_child(fx)
 	_add_weapon(Balance.STARTING_WEAPON)

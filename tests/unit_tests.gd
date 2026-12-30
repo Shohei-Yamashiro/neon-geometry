@@ -2597,6 +2597,19 @@ func test_a_level_up_pick_eases_back_to_full_speed() -> void:
 	check(Engine.time_scale == 1.0, "leaving the scene mid-ease leaves no slowdown behind")
 
 
+func test_particles_wait_while_the_choices_are_open() -> void:
+	var game = _new_game()
+	game.fx.shatter(Vector2.ZERO, Color.WHITE)
+	game.pending_levels = 1
+	game._process(0.0)
+	check(not game.fx.can_process(), "particles stand still behind the choices")
+	game._on_choice_pressed(0)
+	check(game.fx.can_process() and game.fx.live_count() > 0, "they play on after the pick")
+	game._pause()
+	check(game.fx.can_process(), "a pause still lets them finish")
+	game.free()
+
+
 func test_a_pick_leaves_no_stale_flash_and_lifts_the_curtain() -> void:
 	var game = _new_game()
 	for id in ["chain", "laser", "prism", "strike"]:

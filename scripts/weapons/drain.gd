@@ -149,7 +149,8 @@ func _draw() -> void:
 		mote.a = fade
 		for k in FLOW_BEADS:
 			var t := fposmod(_time * FLOW_SPEED + float(k) / float(FLOW_BEADS), 1.0)
-			draw_colored_polygon(_diamond(to - along * t, 3.5, turn + PI * 0.25), mote)
+			# Drawn as a quad: so small a polygon, far from the world's origin, now and then fails to triangulate.
+			draw_primitive(_diamond(to - along * t, 3.5, turn + PI * 0.25), PackedColorArray([mote, mote, mote, mote]), PackedVector2Array())
 		var ring := Palette.hdr(Palette.DRAIN, 1.6)
 		ring.a = 0.7 * fade
 		draw_polyline(Palette.closed(_diamond(to, 14.0, _time * 3.0)), ring, 1.5, true)

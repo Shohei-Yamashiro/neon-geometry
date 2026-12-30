@@ -2549,6 +2549,98 @@ func test_level_up_opens_choices_and_applies_the_pick() -> void:
 	game.free()
 
 
+func _pick_first_upgrade(game) -> void:
+	game.pending_levels = 1
+	game._process(0.0)
+	game._physics_process(DT)
+	check(Engine.time_scale == 1.0, "the choices themselves run at normal speed")
+	game._on_choice_pressed(0)
+
+
+func test_a_level_up_pick_eases_back_to_full_speed() -> void:
+	var game = _new_game()
+	var ease_ticks := roundi(Balance.LEVEL_UP_EASE_TIME * Engine.physics_ticks_per_second)
+	_pick_first_upgrade(game)
+	check(is_equal_approx(Engine.time_scale, Balance.LEVEL_UP_EASE_FROM), "the fight restarts slow, got %.2f" % Engine.time_scale)
+	check(game.phase == game.Phase.PLAYING and game.world.process_mode == Node.PROCESS_MODE_INHERIT, "but it restarts at once")
+	var last := Engine.time_scale
+	for i in ease_ticks:
+		game._physics_process(DT * Engine.time_scale)
+		check(Engine.time_scale >= last, "the speed only climbs")
+		last = Engine.time_scale
+	game._physics_process(DT)
+	check(Engine.time_scale == 1.0, "full speed is back after LEVEL_UP_EASE_TIME, got %.3f" % Engine.time_scale)
+
+	_pick_first_upgrade(game)
+	for i in 5:
+		game._physics_process(DT)
+	var before := Engine.time_scale
+	game._pause()
+	for i in ease_ticks * 2:
+		game._physics_process(DT)
+	check(Engine.time_scale == 1.0, "the pause menu runs at normal speed")
+	game._resume()
+	game._physics_process(DT)
+	check(Engine.time_scale > before and Engine.time_scale < before + 0.1, "resuming carries on from where the ease stopped, got %.2f" % Engine.time_scale)
+
+	_pick_first_upgrade(game)
+	check(is_equal_approx(Engine.time_scale, Balance.LEVEL_UP_EASE_FROM), "a new pick starts the ease over")
+	ScoreStore.persist = false
+	game._finish(false)
+	game._physics_process(DT)
+	check(Engine.time_scale == 1.0, "the result screen runs at normal speed")
+	game.free()
+
+	game = _new_game()
+	_pick_first_upgrade(game)
+	game.free()
+	check(Engine.time_scale == 1.0, "leaving the scene mid-ease leaves no slowdown behind")
+
+
+func test_particles_wait_while_the_choices_are_open() -> void:
+	var game = _new_game()
+	game.fx.shatter(Vector2.ZERO, Color.WHITE)
+	game.pending_levels = 1
+	game._process(0.0)
+	check(not game.fx.can_process(), "particles stand still behind the choices")
+	game._on_choice_pressed(0)
+	check(game.fx.can_process() and game.fx.live_count() > 0, "they play on after the pick")
+	game._pause()
+	check(game.fx.can_process(), "a pause still lets them finish")
+	game.free()
+
+
+func test_a_pick_leaves_no_stale_flash_and_lifts_the_curtain() -> void:
+	var game = _new_game()
+	for id in ["chain", "laser", "prism", "strike"]:
+		game._add_weapon(id)
+	game.weapons["chain"]._strikes.append({"age": 0.0, "bolts": []})
+	game.weapons["laser"]._beams.append({"from": Vector2.ZERO, "to": Vector2.RIGHT, "width": 1.0, "age": 0.0})
+	game.weapons["prism"]._bursts.append({"pos": Vector2.ZERO, "age": 0.0, "radius": 10.0})
+	game.weapons["prism"].fades.append({"crystal": 0, "to": Vector2.ZERO, "heat": 0.0, "drift": 0.0, "age": 0.0})
+	for landed in [true, false]:
+		game.weapons["strike"].marks.append({"pos": Vector2.ZERO, "age": 0.0, "radius": 10.0, "landed": landed})
+	game._on_player_dodged()
+	_pick_first_upgrade(game)
+	check(game.weapons["chain"]._strikes.is_empty() and game.weapons["laser"]._beams.is_empty(), "bolts and beams from before the menu are gone")
+	check(game.weapons["prism"]._bursts.is_empty() and game.weapons["prism"].fades.is_empty(), "so are the prism's")
+	check(game.weapons["strike"].marks.size() == 1 and not game.weapons["strike"].marks[0]["landed"], "a strike yet to land still lands")
+	for flash in game.get_tree().get_nodes_in_group("afterimages"):
+		check(flash.get_script() != game.DodgeFlashScript or flash.is_queued_for_deletion(), "the dodge flash is gone too")
+	var layer = game.upgrade_layer
+	check(not layer.visible and layer._curtain.visible and layer._curtain_rect.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		"the menu goes at once, the dark cover stays behind and takes no input")
+	layer._curtain_tween.custom_step(layer.CURTAIN_TIME + 0.01)
+	check(not layer._curtain.visible, "the cover is gone after CURTAIN_TIME")
+	game.pending_levels = 1
+	game._process(0.0)
+	game._on_choice_pressed(0)
+	game.pending_levels = 1
+	game._process(0.0)
+	check(layer.visible and not layer._curtain.visible, "a menu that opens mid-fade is not covered twice")
+	game.free()
+
+
 func test_several_levels_from_one_gem_are_offered_one_by_one() -> void:
 	var game = _new_game()
 	game._on_gem_collected(game.xp_to_next + Balance.xp_to_next(2) + 1)

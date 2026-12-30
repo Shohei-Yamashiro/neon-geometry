@@ -15,6 +15,7 @@ func _ready() -> void:
 	top_level = true
 	global_position = Vector2.ZERO
 	z_index = 3
+	add_to_group("afterimages")
 
 
 func _physics_process(delta: float) -> void:
@@ -30,6 +31,11 @@ func _physics_process(delta: float) -> void:
 			_beams.remove_at(i)
 	if not _beams.is_empty():
 		queue_redraw()
+
+
+func clear_afterimages() -> void:
+	_beams.clear()
+	queue_redraw()
 
 
 func _fire(aim: Vector2) -> void:

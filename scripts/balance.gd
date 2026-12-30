@@ -86,6 +86,9 @@ const MAX_PASSIVES := 4
 const MAX_STAGE := 5
 const SPECIAL_STAGE := 6
 const HEAL_AMOUNT := 35
+# After a level-up pick the fight restarts at this speed and reaches full speed over this many real seconds.
+const LEVEL_UP_EASE_FROM := 0.1
+const LEVEL_UP_EASE_TIME := 0.4
 # Small repair kits dropped by enemies: the chance per kill grows with the enemy's XP. Like gems they stay until taken,
 # with a cap so they never litter the arena.
 const HEAL_DROP_PER_XP := 0.01

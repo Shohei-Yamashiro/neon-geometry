@@ -9,13 +9,43 @@ const ButtonCursor := preload("res://scripts/ui/button_cursor.gd")
 
 @onready var _buttons: Array[Button] = [$Root/Choice0, $Root/Choice1, $Root/Choice2]
 
+# The dark cover thins out over this long (real seconds), so the enemies behind it do not pop into view.
+const CURTAIN_TIME := 0.2
+
 var cursor: ButtonCursor
+# A layer of its own: the menu itself goes at once and lets input through.
+var _curtain := CanvasLayer.new()
+var _curtain_rect := ColorRect.new()
+var _curtain_tween: Tween
 
 
 func _ready() -> void:
 	for i in _buttons.size():
 		_buttons[i].pressed.connect(chosen.emit.bind(i))
 	cursor = ButtonCursor.new([[[_buttons[0]], [_buttons[1]], [_buttons[2]]]], _buttons[0])
+	_curtain.layer = layer
+	_curtain.visible = false
+	add_child(_curtain)
+	_curtain_rect.color = $Root/Overlay.color
+	_curtain_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain.add_child(_curtain_rect)
+
+
+func close() -> void:
+	visible = false
+	_lift_curtain()
+	_curtain.visible = true
+	_curtain_rect.modulate.a = 1.0
+	_curtain_tween = create_tween().set_ignore_time_scale(true)
+	_curtain_tween.tween_property(_curtain_rect, "modulate:a", 0.0, CURTAIN_TIME)
+	_curtain_tween.tween_callback(_lift_curtain)
+
+
+func _lift_curtain() -> void:
+	if _curtain_tween != null:
+		_curtain_tween.kill()
+	_curtain.visible = false
 
 
 # choices are "weapon:<id>" / "passive:<id>"; level_of returns the owned stage of a choice.
@@ -54,6 +84,7 @@ func show_choices(choices: Array[String], level_of: Callable) -> void:
 			var offset := 1 if is_weapon else 0
 			detail.text = stats_detail(data, stage - offset, stage + 1 - offset)
 			heading.add_theme_color_override("font_color", Color(0.96, 0.97, 0.98))
+	_lift_curtain()
 	cursor.open()
 	visible = true
 

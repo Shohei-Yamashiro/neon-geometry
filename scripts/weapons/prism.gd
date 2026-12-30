@@ -35,6 +35,7 @@ var _bursts: Array[Dictionary] = []
 
 func _ready() -> void:
 	super._ready()
+	add_to_group("afterimages")
 	top_level = true
 	global_position = Vector2.ZERO
 	z_index = 3
@@ -100,6 +101,12 @@ func _physics_process(delta: float) -> void:
 		_bursts[i]["age"] = float(_bursts[i]["age"]) + delta
 		if float(_bursts[i]["age"]) >= BURST_SHOW:
 			_bursts.remove_at(i)
+	queue_redraw()
+
+
+func clear_afterimages() -> void:
+	fades.clear()
+	_bursts.clear()
 	queue_redraw()
 
 

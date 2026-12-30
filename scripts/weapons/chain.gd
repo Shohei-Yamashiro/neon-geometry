@@ -14,6 +14,7 @@ func _ready() -> void:
 	top_level = true
 	global_position = Vector2.ZERO
 	z_index = 3
+	add_to_group("afterimages")
 
 
 func _physics_process(delta: float) -> void:
@@ -29,6 +30,11 @@ func _physics_process(delta: float) -> void:
 			_strikes.remove_at(i)
 	if not _strikes.is_empty():
 		queue_redraw()
+
+
+func clear_afterimages() -> void:
+	_strikes.clear()
+	queue_redraw()
 
 
 func max_targets() -> int:

@@ -24,6 +24,7 @@ var _lines: Array = []
 
 func _ready() -> void:
 	z_index = 2
+	add_to_group("afterimages")
 	for k in LINES:
 		var side := lerpf(-LINE_SPREAD, LINE_SPREAD, float(k) / float(LINES - 1))
 		_lines.append([side, 30.0 - absf(side) * 0.9])
@@ -35,6 +36,10 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	queue_redraw()
+
+
+func clear_afterimages() -> void:
+	queue_free()
 
 
 func strength() -> float:

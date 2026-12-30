@@ -15,6 +15,7 @@ var marks: Array[Dictionary] = []
 
 func _ready() -> void:
 	super._ready()
+	add_to_group("afterimages")
 	top_level = true
 	global_position = Vector2.ZERO
 	z_index = 4
@@ -44,6 +45,12 @@ func _physics_process(delta: float) -> void:
 			marks.remove_at(i)
 	if not marks.is_empty():
 		queue_redraw()
+
+
+# Marks still counting down stay: they have yet to hit.
+func clear_afterimages() -> void:
+	marks = marks.filter(func(mark: Dictionary) -> bool: return not mark["landed"])
+	queue_redraw()
 
 
 func _radius() -> float:

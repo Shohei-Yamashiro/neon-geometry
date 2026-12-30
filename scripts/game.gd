@@ -682,7 +682,10 @@ func _apply_upgrade(id: String) -> void:
 	else:
 		passives[parts[1]] = int(passives.get(parts[1], 0)) + 1
 		_apply_stats()
-	upgrade_layer.visible = false
+	upgrade_layer.close()
+	# The world stood still behind the menu while the particles played out, so a strike's flash would come back
+	# without its sparks, over enemies already gone.
+	get_tree().call_group("afterimages", "clear_afterimages")
 	phase = Phase.PLAYING
 	world.process_mode = Node.PROCESS_MODE_INHERIT
 	_ease_left = Balance.LEVEL_UP_EASE_TIME

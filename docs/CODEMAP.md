@@ -46,7 +46,7 @@
 | `scripts/sound_settings.gd` | BGM・効果音のオン／オフ（バスのミュートと保存） |
 | `translations/en.po` | 英語の翻訳（日本語の文言が msgid） |
 | `scripts/ui/touch_controls.gd` | タッチの端末だけに出す層：指を置いた所の輪と指の位置、ポーズのボタン（HUD 右上）、タイトルと HUD の操作説明のタッチ向けの文言 |
-| `scripts/ui/` | UI 画面ごとのスクリプト（シーンと同名。`status_panel.gd` は HUD 左上、`ui_text.gd` は共通の文字列処理、`settings_buttons.gd` はタイトルとポーズの「言語・BGM・効果音」のボタン、`button_cursor.gd` はタイトル・レベルアップ・ポーズ・リザルトのボタンをキーで選ぶ部品（最後の場所の記憶も）） |
+| `scripts/ui/` | UI 画面ごとのスクリプト（シーンと同名。`status_panel.gd` は HUD 左上、`ui_text.gd` は共通の文字列処理、`settings_buttons.gd` はタイトルとポーズの「言語・BGM・効果音」のボタン、`transition.gd` は画面遷移（覆う→下で画面を入れ替える→開く。その間のキーとクリックは止める。シーンの読み直しは `carry_over` でまたぐ）、`button_cursor.gd` はタイトル・レベルアップ・ポーズ・リザルトのボタンをキーで選ぶ部品（最後の場所の記憶も）） |
 | `assets/fonts/` | M PLUS 1・Noto Sans Symbols 2（OFL） |
 | `assets/audio/` | 生成した効果音と BGM（`tools/audio/generate_audio.gd` の出力） |
 | `docs/distribution/` | zip に入れる README.txt（日本語・英語）・LICENSE.txt（日本語） |
@@ -64,7 +64,7 @@
 | `bot.gd`・`bot_baseline.txt` | 固定シードのボット。基準値との差は警告のみ。ボス戦まで遊び、最後に `BOSS` 行（登場時のレベル・部位を壊した時刻・戦闘時間）を出す |
 | `balance_study.gd`・`weapon_power.gd` | バランス調整用（CI では実行しない）。`balance_study.gd` は武器とパッシブの構成を固定して1回遊ぶ。`weapon_power.gd` は武器1つだけ・無敵・時間だけで決まる出現で、撃破数とボス戦を測る（生存の影響を外した火力の物差し。同じシードなら結果は同じ） |
 | `passive_study.*`・`bot_summary.ps1` | バランス調整用（CI では実行しない）。`passive_study.gd` は4番目の引数で武器の組を替えられる（例：`blaster,gravity` で武器1つの価値を測る） |
-| `visual/` | ウィンドウを開いて撮る確認用（CI では実行しない）。`new_weapons.gd` は武器1つを指定して連番の画像を撮る（GIF 用） |。`perf_render.gd` はボットに遊ばせて1秒ごとのフレーム時間・描画数を CSV に出す（重さの実測。PC で実行）。`draw_bench.gd` は描画命令1つあたりの重さを測る。`boss.gd` はボス戦の各段階（登場・装甲・変形・第2形態・突進の予告・リザルト）を撮る（引数の3番目に `ja`／`en`）。`boss_looks.gd` はボスを近くで撮る（ボスと出撃した雑魚だけを残す。引数は出力先、2番目に `mark` で画面外の印）。`frame_dump.gd` は決まったシードの決まった時刻の画面を PNG に出す（描画を変える前後で1ピクセル単位の比較に使う）。`shape_compare.gd` は `shapes.gd` のメッシュとエンジンの線・塗りの画素の差を出す。`wings_turn.gd` は光の翼の薙ぎ払いのあとに急に向きを変える6場面の全フレームと、向き・薙ぎ払いの状態のログを出す（スロー映像用。引数の2番目に武器の Lv）
+| `visual/` | ウィンドウを開いて撮る確認用（CI では実行しない）。`new_weapons.gd` は武器1つを指定して連番の画像を撮る（GIF 用） |。`perf_render.gd` はボットに遊ばせて1秒ごとのフレーム時間・描画数を CSV に出す（重さの実測。PC で実行）。`draw_bench.gd` は描画命令1つあたりの重さを測る。`boss.gd` はボス戦の各段階（登場・装甲・変形・第2形態・突進の予告・リザルト）を撮る（引数の3番目に `ja`／`en`）。`boss_looks.gd` はボスを近くで撮る（ボスと出撃した雑魚だけを残す。引数は出力先、2番目に `mark` で画面外の印）。`frame_dump.gd` は決まったシードの決まった時刻の画面を PNG に出す（描画を変える前後で1ピクセル単位の比較に使う）。`shape_compare.gd` は `shapes.gd` のメッシュとエンジンの線・塗りの画素の差を出す。`transition.gd` はスタート→倒される→結果→もう一度を同じ操作で通す（画面遷移を録画して見る用）。`wings_turn.gd` は光の翼の薙ぎ払いのあとに急に向きを変える6場面の全フレームと、向き・薙ぎ払いの状態のログを出す（スロー映像用。引数の2番目に武器の Lv）
 
 ## 4. ツール（`tools/`、書き出しに含めない）
 | ファイル | 役割 |

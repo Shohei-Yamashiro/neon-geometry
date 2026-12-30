@@ -67,6 +67,10 @@ const BOSS_SORTIE_WARN := 0.7
 # Armour is heavy and slow; the bare core is quick and circles the player.
 const BOSS_HEAVY_SPEED := 36.0
 const BOSS_HEAVY_DRIFT := 16.0
+# Left behind (past BOSS_CATCH_UP), the armoured boss hurries at this speed, above the player's top speed, until it
+# is within BOSS_HURRY_UNTIL, then turns heavy again. Stopping any sooner would park it just off screen.
+const BOSS_HURRY_SPEED := 350.0
+const BOSS_HURRY_UNTIL := 300.0
 const BOSS_SWIFT_SPEED := 190.0
 const BOSS_SWIFT_ORBIT := 210.0
 const BOSS_SWIFT_DASH_INTERVAL := 3.2

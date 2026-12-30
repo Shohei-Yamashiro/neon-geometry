@@ -42,6 +42,7 @@ var _dash_dir := Vector2.ZERO
 var _dash_start := Vector2.ZERO
 var _dash_length := 0.0
 var _drift_sign := 1.0
+var _hurrying := false
 var _sortie_cd := 2.5
 var _sortie_flip := 1.0
 var _orbit_sign := 1.0
@@ -160,6 +161,12 @@ func _move(delta: float, pace: float, keep := Balance.BOSS_KEEP_DISTANCE, drift 
 	var dir := to_player / dist
 	var step := Vector2.ZERO
 	if dist > Balance.BOSS_CATCH_UP:
+		_hurrying = true
+	elif dist <= Balance.BOSS_HURRY_UNTIL:
+		_hurrying = false
+	if stage == Stage.ARMOR and _hurrying:
+		step = dir * Balance.BOSS_HURRY_SPEED
+	elif dist > Balance.BOSS_CATCH_UP:
 		step = dir * pace * 3.0
 	elif dist > keep:
 		step = dir * pace
